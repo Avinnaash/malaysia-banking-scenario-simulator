@@ -1,0 +1,20 @@
+{
+  "last_successful_check": "2026-12-30",
+  "latest_quarter": "2026Q3",
+  "latest_by_column": {
+    "gdp_yoy_pct": "2026Q3",
+    "cpi_yoy_pct": "2026Q3",
+    "unemployment_pct": "2026Q3",
+    "opr_eoq_pct": "2026Q3",
+    "usd_myr_avg": "2026Q3",
+    "brent_usd_bbl": "2026Q3",
+    "npl_pct": "2026Q3",
+    "gross_loans_rm_mn": "2026Q3",
+    "gross_npl_rm_mn": "2026Q3",
+    "car_pct": "2026Q3",
+    "reg_capital_rm_mn": "2026Q3",
+    "rwa_rm_mn": "2026Q3",
+    "loan_growth_yoy_pct": "2026Q3"
+  },
+  "complete_quarters": 80
+}

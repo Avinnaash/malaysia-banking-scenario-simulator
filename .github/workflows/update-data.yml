@@ -1,0 +1,70 @@
+name: Update data
+
+on:
+  schedule:
+    - cron: "23 2 * * 1" # Mondays, 10:23 in Kuala Lumpur
+  workflow_dispatch:
+    inputs:
+      accept_unusual:
+        description: Publish values that were held for review
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency: update-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Download, check and rebuild
+        id: update
+        continue-on-error: true
+        env:
+          ACCEPT: ${{ inputs.accept_unusual && '--accept-unusual' || '' }}
+        run: python scripts/update_data.py --report report.md $ACCEPT
+
+      - name: Save the result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if ! git diff --cached --quiet; then
+            git commit -m "Data check $(date -u +%F): ${{ steps.update.outcome }}"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Raise an alert
+        if: always() && steps.update.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The data update did not pass its checks, so the last good version is still in place."
+            echo
+            cat report.md 2>/dev/null || echo "The script stopped before it could write a report."
+            echo
+            echo "If an item says **needs review** and the new value is right, run the workflow again with *Publish values that were held for review* ticked."
+            echo
+            echo "[Run details]($RUN_URL)"
+          } > alert.md
+          number=$(gh issue list --state open --search '"Data update needs attention" in:title' --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file alert.md
+          else
+            gh issue create --title "Data update needs attention" --body-file alert.md
+          fi
+          exit 1
