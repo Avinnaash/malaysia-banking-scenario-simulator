@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    paths: ["scripts/**", "tests/**", "requirements.txt"]
+    paths: ["scripts/**", "tests/**", "site/engine.js", "data/manual/**", "requirements.txt"]
   pull_request:
 
 permissions:
@@ -20,3 +20,4 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+      - run: node --test tests/engine.test.mjs

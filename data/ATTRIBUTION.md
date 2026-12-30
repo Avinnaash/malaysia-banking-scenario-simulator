@@ -12,4 +12,6 @@ Each dataset stays under its publisher's own terms. If you reuse a file, please 
 | Source: International Labour Organization, ILOSTAT | `ILOSTAT_*` | [Creative Commons BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Source: Asian Development Bank, Asia Regional Integration Center | `ADB_Malaysia_GDP_2006_2015` | [ADB Terms of Use](https://www.adb.org/terms-use) |
 
+Figures in `manual/bank_rakyat.csv` come from Bank Rakyat's published reports, RAM Ratings, The Edge Malaysia and Business Today. Each row names its source.
+
 Files in `clean/` are transformed from these sources: monthly values are averaged or taken at quarter-end, IMF amounts are converted to RM millions, and ratios are calculated. See [README.md](README.md).

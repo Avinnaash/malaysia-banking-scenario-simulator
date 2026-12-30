@@ -1,0 +1,453 @@
+import { DRIVERS, HORIZON, range, simulate } from "./engine.js";
+
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fixed = (v, d = 1) => (Object.is(Number(v.toFixed(d)), -0) ? (0).toFixed(d) : v.toFixed(d)).replace("-", "−");
+const signed = (v, d = 1) => (Number(v.toFixed(d)) > 0 ? "+" : "") + fixed(v, d);
+const tidy = (v, d) => String(Number(Math.abs(v).toFixed(d)));
+const pretty = (q) => q.replace("Q", " Q");
+const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const quarterDate = (q) => `${q.slice(0, 4)}-${String(3 * Number(q[5])).padStart(2, "0")}-30`;
+const REPO = "https://github.com/Avinnaash/malaysia-banking-scenario-simulator";
+const MINIMUM = 10.5;
+
+const CONTROLS = {
+  gdp: { label: "Economic growth", min: -15, max: 5, step: 0.1, d: 1, unit: " pts", now: (v, s) => `${fixed(v)}% now, ${fixed(v + s)}% in the shock` },
+  unemployment: { label: "Unemployment", min: -1, max: 5, step: 0.1, d: 1, unit: " pts", now: (v, s) => `${fixed(v)}% now, ${fixed(v + s)}% in the shock` },
+  cpi: { label: "Inflation", min: -4, max: 8, step: 0.1, d: 1, unit: " pts", now: (v, s) => `${fixed(v)}% now, ${fixed(v + s)}% in the shock` },
+  opr: { label: "Overnight Policy Rate", min: -2, max: 3, step: 0.25, d: 2, unit: " pts", now: (v, s) => `${fixed(v, 2)}% now, ${fixed(v + s, 2)}% in the shock` },
+  usd_myr: { label: "Price of a US dollar in ringgit", min: -15, max: 40, step: 1, d: 0, unit: "%", now: (v, s) => `RM${v.toFixed(2)} now, RM${(v * (1 + s / 100)).toFixed(2)} in the shock` },
+  oil: { label: "Brent oil price", min: -70, max: 100, step: 1, d: 0, unit: "%", now: (v, s) => `$${v.toFixed(0)} now, $${(v * (1 + s / 100)).toFixed(0)} in the shock` },
+};
+const ORDER = Object.keys(CONTROLS);
+
+let M, H, S, STATUS;
+const state = { shocks: {}, lasts: 4, lens: "research", clearing: true, loss: 40, profit: 0, scale: 1, preset: "worked" };
+const drawn = new Set();
+
+// ---------- words
+
+function phrase(key, v) {
+  const n = tidy(v, CONTROLS[key].d);
+  const points = `${n}\u00a0${n === "1" ? "point" : "points"}`;
+  return {
+    gdp: v < 0 ? `growth falls ${points}` : `growth rises ${points}`,
+    unemployment: v > 0 ? `unemployment rises ${points}` : `unemployment falls ${points}`,
+    cpi: v > 0 ? `inflation rises ${points}` : `inflation falls ${points}`,
+    opr: v > 0 ? `the OPR rises ${points}` : `the OPR falls ${points}`,
+    usd_myr: v > 0 ? `the dollar gains ${n}% on the ringgit` : `the dollar loses ${n}% against the ringgit`,
+    oil: v > 0 ? `oil rises ${n}%` : `oil falls ${n}%`,
+  }[key];
+}
+
+function condition() {
+  const live = ORDER.filter((k) => Math.abs(state.shocks[k]) > 1e-9);
+  if (!live.length) return "";
+  const main = live.filter((k) => k === "gdp" || k === "unemployment");
+  const named = (main.length ? main : live).slice(0, 2);
+  const rest = live.length - named.length;
+  let text = named.map((k) => phrase(k, state.shocks[k])).join(" and ");
+  if (rest) text += rest === 1 ? `, with one other shock` : `, with ${["", "", "two", "three", "four"][rest]} other shocks`;
+  return text;
+}
+
+function headline(result, start, who) {
+  const when = condition();
+  const peak = Math.max(...result.npl_pct);
+  const low = Math.min(...result.npl_pct);
+  const now = fixed(start.npl_pct);
+  if (!when) return `With no shock, ${who} stay at ${now}%.`;
+  if (fixed(peak) === now && fixed(low) === now) return `If ${when}, ${who} stay close to ${now}%.`;
+  if (peak - start.npl_pct >= start.npl_pct - low) return `If ${when}, ${who} climb from ${now}% to a peak of ${fixed(peak)}%.`;
+  return `If ${when}, ${who} ease from ${now}% to ${fixed(low)}%.`;
+}
+
+// ---------- calculation
+
+function coefficients(lens = state.lens) {
+  const npl = { ...M.npl[lens].coef };
+  if (!state.clearing) npl.own = 0;
+  return npl;
+}
+const options = (more = {}) => ({ lasts: state.lasts, lossRate: state.loss / 100, profitUsed: state.profit / 100, noClearing: !state.clearing, ...more });
+const run = (start = M.start, more = {}, lens) => simulate(start, coefficients(lens), M.loans.coef, state.shocks, options(more));
+
+function nextQuarters(from, count) {
+  let [y, q] = from.split("Q").map(Number);
+  return Array.from({ length: count }, () => { q += 1; if (q > 4) { q = 1; y += 1; } return `${y}Q${q}`; });
+}
+
+// ---------- charts
+
+const FONT = '"Public Sans", system-ui, sans-serif';
+function layout(more = {}) {
+  const axis = { gridcolor: css("--line"), zeroline: false, linecolor: css("--line"), tickfont: { color: css("--soft") }, fixedrange: true };
+  const { xaxis = {}, yaxis = {}, ...rest } = more;
+  return {
+    margin: { l: 38, r: 58, t: 10, b: 26 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: { family: FONT, size: 13, color: css("--ink") }, showlegend: false, hovermode: "x unified",
+    hoverlabel: { bgcolor: css("--page"), bordercolor: css("--soft"), font: { family: FONT, color: css("--ink") } },
+    xaxis: { ...axis, showgrid: false, type: "category", nticks: 8, ...xaxis }, yaxis: { ...axis, nticks: 5, ...yaxis }, ...rest,
+  };
+}
+const CONFIG = { displayModeBar: false, responsive: true };
+const line = (color, more = {}) => ({ color, width: 2.5, shape: "linear", ...more });
+
+// One tick per year, at its first quarter.
+function yearTicks(quarters, every = 1) {
+  const firsts = quarters.filter((q) => q.endsWith("Q1") && Number(q.slice(0, 4)) % every === 0);
+  return { categoryorder: "array", categoryarray: quarters.map(pretty), range: [-0.3, quarters.length - 0.7], tickangle: 0, tickvals: firsts.map(pretty), ticktext: firsts.map((q) => q.slice(0, 4)) };
+}
+
+function projection(id, { past, pastX, base, shock, band, minimum, span, digits = 1 }) {
+  const last = pastX[pastX.length - 1];
+  const nextX = nextQuarters(last, HORIZON);
+  const joinX = [last, ...nextX].map(pretty);
+  const end = past[past.length - 1];
+  const tip = `%{y:.${digits + 1}f}%`;
+  const traces = [];
+  if (band) {
+    traces.push({ x: joinX, y: [end, ...band.low], mode: "lines", line: { width: 0 }, hoverinfo: "skip" },
+      { x: joinX, y: [end, ...band.high], mode: "lines", line: { width: 0 }, fill: "tonexty", fillcolor: css("--band"), hoverinfo: "skip" });
+  }
+  traces.push({ x: pastX.map(pretty), y: past, name: "Actual", mode: "lines", line: line(css("--past")), hovertemplate: tip },
+    { x: joinX, y: [null, ...base].map((v, i) => (i ? v : end)), name: "No shock", mode: "lines", line: line(css("--base"), { dash: "dot" }), hovertemplate: tip },
+    { x: joinX, y: [end, ...shock], name: "Your scenario", mode: "lines", line: line(css("--shock"), { width: 3 }), hovertemplate: tip });
+  const everything = [...past, ...base, ...shock, ...(band ? [...band.low, ...band.high] : []), ...(minimum ? [minimum] : [])].filter((v) => v != null);
+  let lo = Math.min(...everything), hi = Math.max(...everything);
+  // Keep a small change looking small.
+  if (hi - lo < span) { const middle = (hi + lo) / 2; lo = middle - span / 2; hi = middle + span / 2; }
+  const pad = (hi - lo) * 0.1;
+  const finals = { base: base[HORIZON - 1], shock: shock[HORIZON - 1] };
+  const apart = Math.abs(finals.base - finals.shock) > (hi - lo + 2 * pad) * 0.09;
+  const label = (y, bold) => ({ x: joinX[HORIZON], y, text: bold ? `<b>${fixed(y, digits)}%</b>` : `${fixed(y, digits)}%`, xanchor: "left", xshift: 6, showarrow: false, font: { color: css("--ink"), size: 13 } });
+  const annotations = [label(finals.shock, true)];
+  if (apart) annotations.push(label(finals.base, false));
+  const shapes = [{ type: "line", xref: "x", yref: "paper", x0: pretty(last), x1: pretty(last), y0: 0, y1: 1, line: { color: css("--line"), width: 1 } }];
+  if (minimum) {
+    shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: minimum, y1: minimum, line: { color: css("--soft"), width: 1.5, dash: "6px,4px" } });
+    annotations.push({ xref: "paper", x: 0, y: minimum, text: `Required minimum ${minimum}%`, xanchor: "left", yanchor: "bottom", showarrow: false, font: { color: css("--soft"), size: 12.5 } });
+  }
+  Plotly.react(id, traces, layout({ xaxis: yearTicks([...pastX, ...nextX]), yaxis: { range: [lo - pad, hi + pad] }, annotations, shapes }), CONFIG);
+}
+
+function recent(series, count = 20) {
+  const values = H.series[series];
+  let end = values.length;
+  while (end && values[end - 1] == null) end--;
+  return { past: values.slice(Math.max(0, end - count), end), pastX: H.quarters.slice(Math.max(0, end - count), end) };
+}
+
+// ---------- pages
+
+function table(id, head, rows, textColumns = []) {
+  const cell = (v, i, tag) => `<${tag}${textColumns.includes(i) ? ' class="text"' : ""}${tag === "th" && i === 0 ? ' scope="row"' : ""}>${v}</${tag}>`;
+  $(id).innerHTML = `<thead><tr>${head.map((h, i) => `<th scope="col"${textColumns.includes(i) ? ' class="text"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${
+    rows.map((r) => `<tr>${r.map((v, i) => cell(v, i, i ? "td" : "th")).join("")}</tr>`).join("")}</tbody>`;
+}
+
+function resultRows(r, start, words) {
+  const at = [3, 7, 11];
+  const sum = (n) => r.loss_bn.slice(0, n + 1).reduce((a, b) => a + b, 0);
+  const money = (v) => (v >= 100 ? v.toLocaleString("en-MY", { maximumFractionDigits: 0 }) : v.toFixed(1));
+  return [
+    [words.ratio, fixed(start.npl_pct, 2), ...at.flatMap((t) => [fixed(start.npl_pct, 2), `<b>${fixed(r.npl_pct[t], 2)}</b>`])],
+    [`${words.bad}, RM billion`, money((start.npl_pct / 100) * start.loans_bn), ...at.flatMap((t) => [money(r.base_npl_bn[t]), `<b>${money(r.npl_bn[t])}</b>`])],
+    [`${words.growth}, %`, start.loan_growth_yoy == null ? "" : fixed(start.loan_growth_yoy, 2), ...at.flatMap((t) => [fixed(r.base_loan_growth_yoy[t], 2), `<b>${fixed(r.loan_growth_yoy[t], 2)}</b>`])],
+    ["Capital ratio, %", fixed(start.car_pct, 2), ...at.flatMap((t) => [fixed(r.base_car_pct[t], 2), `<b>${fixed(r.car_pct[t], 2)}</b>`])],
+    ["Extra credit losses so far, RM billion", "", ...at.flatMap((t) => ["0", `<b>${money(sum(t))}</b>`])],
+  ];
+}
+const RESULT_HEAD = ["", "Now", "1 year, no shock", "1 year, scenario", "2 years, no shock", "2 years, scenario", "3 years, no shock", "3 years, scenario"];
+
+let latest;
+function renderSimulator() {
+  const start = M.start;
+  const r = (latest = run());
+  const band = range(start, M.npl[state.lens].draws, M.loans.draws, M.order, state.shocks, options());
+  $("headline").textContent = headline(r, start, "Malaysia’s bad loans").replace(/%\.$/, "% of lending.");
+  const other = state.lens === "research" ? "history" : "research";
+  const alt = Math.max(...run(start, {}, other).npl_pct);
+  const cap = r.car_pct[HORIZON - 1];
+  const room = cap < MINIMUM ? `below the ${MINIMUM}% banks must hold` : `above the ${MINIMUM}% banks must hold`;
+  $("subline").textContent = condition()
+    ? `After three years, bank capital is ${fixed(cap)}% of risk-weighted assets, ${room}. ${other === "history"
+      ? `If bad loans reacted only as they have in Malaysia since 2007, they would peak at ${fixed(alt)}%.`
+      : `If they reacted as IMF research finds, the peak would be ${fixed(alt)}%.`}`
+    : "Pick a scenario or move a slider to see what could change.";
+  projection("c-npl", { ...recent("npl_pct"), base: Array(HORIZON).fill(start.npl_pct), shock: r.npl_pct, band: band.npl_pct, span: 1 });
+  projection("c-loans", { ...recent("loan_growth_yoy_pct"), base: r.base_loan_growth_yoy, shock: r.loan_growth_yoy, band: band.loan_growth_yoy, span: 4 });
+  projection("c-car", { ...recent("car_pct"), base: r.base_car_pct, shock: r.car_pct, band: band.car_pct, minimum: MINIMUM, span: 4 });
+  table("t-results", RESULT_HEAD, resultRows(r, start, { ratio: "Bad loans, % of all loans", bad: "Bad loans", growth: "Loan growth on a year earlier" }));
+}
+
+function renderRakyat() {
+  const { start, history } = M.bank_rakyat;
+  const r = run(start, { scale: state.scale });
+  $("rk-headline").textContent = headline(r, start, "Bank Rakyat’s impaired financing").replace("stay ", "stays ").replace(" climb ", " climbs ").replace(" ease ", " eases ");
+  $("rk-scenario").innerHTML = ORDER.map((k) => `<dt>${CONTROLS[k].label}</dt><dd>${signed(state.shocks[k], CONTROLS[k].d)}${CONTROLS[k].unit}</dd>`).join("")
+    + `<dt>Lasts</dt><dd>${state.lasts === 4 ? "One year" : "Two years"}</dd>`;
+  $("rk-scale-out").textContent = `${state.scale.toFixed(1)}×`;
+  const from = history.quarters.indexOf("2023Q4");
+  const past = { pastX: history.quarters.slice(from), past: history.impaired_pct.slice(from) };
+  projection("c-rk-npl", { ...past, base: Array(HORIZON).fill(start.npl_pct), shock: r.npl_pct, span: 1 });
+  projection("c-rk-car", { ...past, past: history.capital_pct.slice(from), base: r.base_car_pct, shock: r.car_pct, span: 4 });
+  table("t-rakyat", RESULT_HEAD, resultRows(r, start, { ratio: "Impaired financing, % of all financing", bad: "Impaired financing", growth: "Financing growth on a year earlier" }));
+  if (drawn.has("rakyat")) return;
+  const x = history.quarters.map(quarterDate);
+  const tip = "%{y:.2f}%";
+  const end = x.length - 1;
+  const tag = (y, text) => ({ x: x[end], y, text, xanchor: "left", xshift: 9, showarrow: false, font: { size: 13, color: css("--ink") } });
+  const mark = (color) => ({ size: 8, color, line: { width: 2, color: css("--page") } });
+  Plotly.react("c-rk-history", [
+    { x, y: history.national_pct, name: "All banks", mode: "lines+markers", line: line(css("--base")), marker: mark(css("--base")), hovertemplate: tip },
+    { x, y: history.impaired_pct, name: "Bank Rakyat", mode: "lines+markers", line: line(css("--past")), marker: mark(css("--past")), hovertemplate: tip },
+  ], layout({ margin: { l: 38, r: 100, t: 10, b: 30 }, xaxis: { type: "date", hoverformat: "%B %Y", tickvals: ["2018-12-30", "2020-12-30", "2022-12-30", "2024-12-30"], ticktext: ["End 2018", "End 2020", "End 2022", "End 2024"] }, yaxis: { rangemode: "tozero" }, annotations: [tag(history.national_pct[end], "All banks"), tag(history.impaired_pct[end], "Bank Rakyat")] }), CONFIG);
+  table("t-rk-sources", ["Quarter", "Bank Rakyat, %", "All banks, %", "Source for Bank Rakyat"],
+    history.quarters.map((q, i) => [pretty(q), history.impaired_pct[i].toFixed(2), history.national_pct[i].toFixed(2), `<a href="${history.urls[i]}">${history.sources[i]}</a>`]), [3]);
+}
+
+const SERIES = [
+  ["gdp_yoy_pct", "Economic growth on a year earlier, %", 1], ["unemployment_pct", "Unemployment, %", 1], ["cpi_yoy_pct", "Inflation, %", 1],
+  ["opr_eoq_pct", "Overnight Policy Rate, %", 2], ["usd_myr_avg", "Ringgit per US dollar", 2], ["brent_usd_bbl", "Brent oil, US$ a barrel", 0],
+  ["npl_pct", "Bad loans, % of all loans", 2], ["loan_growth_yoy_pct", "Loan growth on a year earlier, %", 1], ["car_pct", "Bank capital, % of risk-weighted assets", 1],
+];
+function renderHistory() {
+  $("history").innerHTML = SERIES.map(([k, name]) => `<figure><figcaption>${name}</figcaption><div class="chart" id="h-${k}"></div></figure>`).join("");
+  const x = H.quarters.map(pretty);
+  const band = (a, b) => ({ type: "rect", xref: "x", yref: "paper", x0: a, x1: b, y0: 0, y1: 1, fillcolor: css("--shade"), line: { width: 0 }, layer: "below" });
+  for (const [k, name, d] of SERIES) {
+    const y = H.series[k];
+    let end = y.length - 1;
+    while (y[end] == null) end--;
+    Plotly.react(`h-${k}`, [{ x, y, name: "", mode: "lines", line: line(css("--past"), { width: 2 }), hovertemplate: `%{y:.${d}f}<extra></extra>` }],
+      layout({ margin: { l: 38, r: 46, t: 8, b: 26 }, shapes: [band("2008 Q4", "2009 Q3"), band("2020 Q2", "2021 Q4")],
+        xaxis: yearTicks(H.quarters, 5),
+        annotations: [{ x: x[end], y: y[end], text: `<b>${fixed(y[end], d)}</b>`, xanchor: "left", xshift: 5, showarrow: false, font: { size: 13 } }] }), CONFIG);
+  }
+}
+
+const NAMES = {
+  agriculture: "Agriculture", mining: "Mining", manufacturing: "Manufacturing", electricity_gas: "Electricity and gas", water_waste: "Water and waste",
+  construction: "Construction", wholesale_retail: "Wholesale and retail", accommodation_food: "Hotels and restaurants", transport_storage: "Transport and storage",
+  information_communication: "Information and communication", finance_insurance: "Finance and insurance", real_estate: "Real estate", professional_technical: "Professional services",
+  administrative_support: "Administrative services", education_health_others: "Education, health and others", household: "Households", other_sectors: "Other",
+  securities: "Buying securities", fixed_assets: "Vehicles and other fixed assets", residential_property: "Homes", non_residential_property: "Commercial property",
+  personal_uses: "Personal use", credit_card: "Credit cards", working_capital: "Working capital", other_purposes: "Other", total: "All loans",
+};
+function renderSectors() {
+  const by = document.querySelector("input[name=by]:checked").value;
+  const { quarters, rows } = S[by];
+  const last = quarters.length - 1;
+  const items = rows.map((r) => ({ name: NAMES[r.id] || r.id, now: r.ratio[last], year: r.ratio[last] - r.ratio[last - 4], loans: r.loans_bn, bad: r.bad_bn, id: r.id }));
+  const groups = items.filter((r) => r.id !== "total").sort((a, b) => a.now - b.now);
+  const all = items.find((r) => r.id === "total");
+  const worst = groups[groups.length - 1];
+  $("sector-headline").textContent = by === "sector"
+    ? `${worst.name} has the highest share of bad loans, at ${fixed(worst.now)}%, against ${fixed(all.now)}% for all lending.`
+    : `By purpose, ${worst.name.toLowerCase()} has the highest share of bad loans, at ${fixed(worst.now)}%.`;
+  $("c-sectors").style.height = `${groups.length * 30 + 50}px`;
+  Plotly.react("c-sectors", [{ type: "bar", orientation: "h", x: groups.map((r) => r.now), y: groups.map((r) => r.name), marker: { color: css("--bar"), cornerradius: 4 },
+    width: 0.62, text: groups.map((r) => `${fixed(r.now, 1)}%`), textposition: "outside", cliponaxis: false, textfont: { color: css("--ink") }, hovertemplate: "%{y}: %{x:.2f}%<extra></extra>" }],
+  layout({ hovermode: "closest", margin: { l: 10, r: 50, t: 22, b: 10 }, xaxis: { type: "linear", showticklabels: false, showgrid: false, rangemode: "tozero" }, yaxis: { type: "category", automargin: true, showgrid: false, nticks: 0, dtick: 1, tickfont: { color: css("--ink"), size: 13 } },
+    shapes: [{ type: "line", yref: "paper", x0: all.now, x1: all.now, y0: 0, y1: 1, layer: "below", line: { color: css("--soft"), width: 1.5, dash: "6px,4px" } }],
+    annotations: [{ yref: "paper", x: all.now, y: 1, yanchor: "bottom", text: `All loans ${fixed(all.now, 1)}%`, showarrow: false, font: { color: css("--soft"), size: 12.5 } }] }), CONFIG);
+  table("t-sectors", ["", "Loans, RM billion", "Bad loans, RM billion", `Bad loans, %, ${pretty(quarters[last])}`, "Change in a year, points"],
+    [...groups].reverse().concat(all).map((r) => [r.name, r.loans.toLocaleString("en-MY", { minimumFractionDigits: 1 }), r.bad.toFixed(1), r.now.toFixed(2), signed(r.year, 2)]));
+}
+
+function renderAccuracy() {
+  const score = (v, h) => M.backtest.scores.find((s) => s.variable === v && s.quarters_ahead === h);
+  const n4 = score("npl", 4), l4 = score("loans", 4);
+  const verdict = (s) => (s.model < 0.95 * s.simple ? "Better than the simple guess" : s.model > 1.05 * s.simple ? "Worse than the simple guess" : "About the same");
+  const [a, b] = M.bnm;
+  const effects = [["gdp", "Growth 1 point higher"], ["unemployment", "Unemployment 1 point higher"], ["opr", "OPR 1 point higher"], ["cpi", "Inflation 1 point higher"], ["usd_myr", "Dollar 10% dearer"], ["oil", "Oil 10% dearer"]];
+  // Effect over a year on the bad loan ratio, in points, from today's ratio.
+  const p = M.start.npl_pct / 100;
+  const yearly = (k, c) => { const x = { usd_myr: 100 * Math.log(1.1), oil: 100 * Math.log(1.1) }[k] || 1; return 100 / (1 + Math.exp(-(Math.log(p / (1 - p)) + (4 * c * x) / 100))) - 100 * p; };
+  const show = (k, set) => { const s = set[k]; const ends = [yearly(k, s.low), yearly(k, s.high)]; return s.low === s.high ? "Not used" : `${signed(yearly(k, s.mean), 2)} <span>(${signed(ends[0], 2)} to ${signed(ends[1], 2)})</span>`; };
+  $("accuracy").innerHTML = `
+  <p>Use the simulator to compare scenarios and see which way things move. Don’t use it to predict an exact figure.</p>
+  <h2>Tested on the past</h2>
+  <p>At each quarter since the end of 2013, the models were refitted using only earlier data, then told what the economy did next. A useful model should beat a simple guess: that the bad loan ratio stays put, and that loans keep growing at their recent pace.</p>
+  <div class="scroll"><table id="t-scores"></table></div>
+  <p>${n4.model > 0.95 * n4.simple ? "<strong>For bad loans, the model does no better than assuming no change a year ahead.</strong> That is why the “no shock” line simply holds the ratio at its latest value." : "For bad loans, the model beats the simple guess a year ahead."} ${l4.model < 0.95 * l4.simple ? "For loan growth, it does somewhat better than the simple guess." : "For loan growth, it does no better than the simple guess."} Forecasts for 2020 Q2 to 2021 Q4 are left out, when repayment holidays helped keep bad loans down.</p>
+  <figure><figcaption>Bad loan ratio: forecast made a year earlier, against what happened, %</figcaption><div id="c-backtest" class="chart"></div></figure>
+  <h2>Compared with Bank Negara Malaysia’s stress test</h2>
+  <p>Bank Negara publishes two severe scenarios running to the end of 2028. Both can be loaded in the simulator. The effects on bad loans were not adjusted to match its results.</p>
+  <div class="scroll"><table id="t-bnm"></table></div>
+  <p>The simulator is milder than Bank Negara, mainly because bad loans clear over time. If they never cleared, the figures would be ${fixed(a.end_no_clearing)}% and ${fixed(b.end_no_clearing)}%. Bank Negara publishes only each scenario’s worst points and covers risks left out here, so the two are only roughly comparable.</p>
+  <h2>What moves bad loans</h2>
+  <p>Malaysia’s own record shows almost no link between the economy and bad loans since 2007. Old bad loans were being cleared through the 2008–09 crisis, and repayment holidays covered COVID-19. Assuming the next recession will be as painless would be unwise, so the simulator starts from published IMF research on 26 advanced economies. You can switch to Malaysia’s record under “Change the assumptions”.</p>
+  <div class="scroll"><table id="t-effects"></table></div>
+  <p class="note">Change in the bad loan ratio, in points, if each lasts a year. Brackets show the middle 80% of plausible values. Research values: <a href="https://www.imf.org/external/pubs/ft/wp/2011/wp11161.pdf">Nkusu (2011), IMF Working Paper 11/161</a>, Table 2, converted at a bad loan ratio of 1.8%.</p>
+  <h2>Known limits</h2>
+  <ul>
+    <li>The effect of the exchange rate on loan growth may partly reflect two long trends that happened together.</li>
+    <li>Losses on bonds and shares, bank failures and government support are not modelled.</li>
+    <li>Risk-weighted assets follow the “no shock” path, so slower lending gives banks no capital relief.</li>
+    <li>All shocks arrive at once and at full size. Real ones build up.</li>
+  </ul>`;
+  const rows = ["npl", "loans"].flatMap((v) => [1, 4, 8].map((h) => { const s = score(v, h); return [`${v === "npl" ? "Bad loan ratio" : "Total loan growth"}, ${h === 1 ? "1 quarter" : `${h / 4} year${h > 4 ? "s" : ""}`} ahead`, s.model.toFixed(2), s.simple.toFixed(2), verdict(s)]; }));
+  table("t-scores", ["Typical error, points", "This model", "Simple guess", "Result"], rows, [3]);
+  table("t-bnm", ["Bad loans, % of all loans", "Bank Negara, end of 2028", "Simulator, after three years", "Simulator, peak"],
+    [["AS1, sharp recession", a.bnm.toFixed(1), a.end.toFixed(1), a.peak.toFixed(1)], ["AS2, long recession", b.bnm.toFixed(1), b.end.toFixed(1), b.peak.toFixed(1)]]);
+  table("t-effects", ["", "Research (default)", "Malaysia since 2007"], effects.map(([k, name]) => [name, show(k, M.npl.research.summary), show(k, M.npl.history.summary)]));
+  const t = M.backtest.one_year;
+  const x = t.target.map(pretty);
+  const ticks = yearTicks(t.target, 2);
+  Plotly.react("c-backtest", [
+    { x, y: t.npl_model, name: "Forecast", mode: "lines", line: line(css("--shock")), hovertemplate: "%{y:.2f}%" },
+    { x, y: t.npl_actual, name: "Actual", mode: "lines", line: line(css("--past")), hovertemplate: "%{y:.2f}%" },
+  ], layout({ xaxis: ticks, margin: { l: 38, r: 14, t: 34, b: 28 }, showlegend: true, legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom" } }), CONFIG);
+}
+
+function renderMethod() {
+  const u = M.quarters_used;
+  $("method").innerHTML = `
+  <p>A weekly job downloads the latest official figures, checks them, updates the models and rebuilds this site. Data now run to <strong>${pretty(STATUS.latest_quarter)}</strong>. The last successful check was on <strong>${longDate(STATUS.last_successful_check)}</strong>. Bank Rakyat’s figures are the exception: they are entered by hand.</p>
+  <h2>How a scenario is worked out</h2>
+  <ol>
+    <li><strong>Bad loans.</strong> Growth, unemployment and the OPR push the bad loan ratio up or down each quarter. The gap from today then closes by about ${fixed(-100 * M.npl.research.coef.own, 0)}% a quarter, Malaysia’s own pace since 2007.</li>
+    <li><strong>Loan growth.</strong> Starts from the average of the last two years and responds to all six inputs, using effects estimated from Malaysian data.</li>
+    <li><strong>Losses.</strong> A share of the extra bad loans is lost, 40% unless you change it. Bank Negara’s own stress test implies roughly that for lending in Malaysia.</li>
+    <li><strong>Capital.</strong> Those losses come off bank capital, which otherwise grows at its average pace over the last five years (RM${M.start.capital_added_q_bn.toFixed(1)} billion a quarter). The ${MINIMUM}% line is the 8% minimum plus the 2.5% conservation buffer.</li>
+  </ol>
+  <h2>How the effects were estimated</h2>
+  <p>The Malaysian effects come from Bayesian regressions in PyMC, fitted to ${u.npl} quarters for bad loans and ${u.loans} for loan growth. They start from the research values, or from small effects where no research was available, and let the data revise them. Errors follow a Student-t distribution so odd quarters count for less. Ordinary regressions in statsmodels are run alongside as a check. The ranges come from ${M.npl.research.draws.length} draws of the estimates.</p>
+  <h2>Data</h2>
+  <ul>
+    <li>Department of Statistics Malaysia: growth, inflation, unemployment</li>
+    <li>Bank Negara Malaysia: OPR, exchange rate, bank capital, loans by sector and purpose</li>
+    <li>International Monetary Fund: loans, bad loans, bank profits, early unemployment and capital</li>
+    <li>U.S. Energy Information Administration, through FRED: Brent oil</li>
+    <li>Asian Development Bank: growth before 2016</li>
+    <li>Bank Rakyat reports, RAM Ratings and press coverage: the Bank Rakyat page</li>
+  </ul>
+  <p>“Bad loans” means gross impaired or non-performing loans. <a href="${REPO}/blob/main/data/README.md">Definitions and known issues</a>, <a href="${REPO}/blob/main/data/ATTRIBUTION.md">credits and reuse terms</a>, <a href="${REPO}/tree/main/data/clean">download the data</a>.</p>`;
+}
+
+const PAGES = { simulator: renderSimulator, rakyat: renderRakyat, history: renderHistory, sectors: renderSectors, accuracy: renderAccuracy, method: renderMethod };
+
+// ---------- controls and links
+
+function encode() {
+  const q = new URLSearchParams();
+  for (const k of ORDER) if (state.shocks[k]) q.set(k, state.shocks[k]);
+  q.set("lasts", state.lasts);
+  if (state.lens !== "research") q.set("lens", state.lens);
+  if (!state.clearing) q.set("clearing", "0");
+  if (state.loss !== 40) q.set("loss", state.loss);
+  if (state.profit) q.set("profit", state.profit);
+  return `${location.href.split("#")[0]}#simulator?${q}`;
+}
+const clamp = (v, lo, hi, or) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or);
+function decode(text) {
+  const q = new URLSearchParams(text);
+  for (const k of ORDER) state.shocks[k] = clamp(parseFloat(q.get(k)), CONTROLS[k].min, CONTROLS[k].max, 0);
+  state.lasts = q.get("lasts") === "8" ? 8 : 4;
+  state.lens = q.get("lens") === "history" ? "history" : "research";
+  state.clearing = q.get("clearing") !== "0";
+  state.loss = clamp(parseFloat(q.get("loss")), 10, 90, 40);
+  state.profit = clamp(parseFloat(q.get("profit")), 0, 100, 0);
+  state.preset = "";
+}
+
+function showControls() {
+  for (const k of ORDER) {
+    const c = CONTROLS[k], v = state.shocks[k];
+    $(`s-${k}`).value = v;
+    $(`o-${k}`).textContent = signed(v, c.d) + c.unit;
+    $(`n-${k}`).textContent = v ? c.now(M.start.macro[k], v) : c.now(M.start.macro[k], v).split(",")[0];
+  }
+  document.querySelector(`input[name=lasts][value="${state.lasts}"]`).checked = true;
+  document.querySelector(`input[name=lens][value="${state.lens}"]`).checked = true;
+  $("clearing").checked = state.clearing;
+  $("loss").value = state.loss; $("loss-out").textContent = `${state.loss}%`;
+  $("profit").value = state.profit; $("profit-out").textContent = `${state.profit}%`;
+  const preset = M.presets.find((p) => p.id === state.preset);
+  $("preset").value = preset ? preset.id : "";
+  $("preset-note").textContent = preset ? preset.note : "Your own mix of shocks.";
+}
+
+function usePreset(id) {
+  const p = M.presets.find((x) => x.id === id);
+  if (!p) return;
+  state.preset = id;
+  for (const k of ORDER) state.shocks[k] = clamp(p.shocks[k], CONTROLS[k].min, CONTROLS[k].max, 0);
+  state.lasts = p.lasts;
+}
+
+let queued = false;
+function update() {
+  showControls();
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; renderSimulator(); });
+}
+
+function buildControls() {
+  $("preset").innerHTML = `<option value="">Custom</option>${M.presets.map((p) => `<option value="${p.id}">${p.name}</option>`).join("")}`;
+  $("sliders").innerHTML = ORDER.map((k) => { const c = CONTROLS[k]; return `<div class="slider"><label for="s-${k}">${c.label}</label><output id="o-${k}" for="s-${k}"></output><input type="range" id="s-${k}" min="${c.min}" max="${c.max}" step="${c.step}" aria-describedby="n-${k}"><span class="was" id="n-${k}"></span></div>`; }).join("");
+  for (const k of ORDER) $(`s-${k}`).addEventListener("input", (e) => { state.shocks[k] = Number(e.target.value); state.preset = ""; update(); });
+  $("preset").addEventListener("change", (e) => { usePreset(e.target.value); update(); });
+  for (const r of document.querySelectorAll("input[name=lasts]")) r.addEventListener("change", () => { state.lasts = Number(r.value); state.preset = ""; update(); });
+  for (const r of document.querySelectorAll("input[name=lens]")) r.addEventListener("change", () => { state.lens = r.value; update(); });
+  $("clearing").addEventListener("change", (e) => { state.clearing = e.target.checked; update(); });
+  $("loss").addEventListener("input", (e) => { state.loss = Number(e.target.value); update(); });
+  $("profit").addEventListener("input", (e) => { state.profit = Number(e.target.value); update(); });
+  $("controls").addEventListener("submit", (e) => e.preventDefault());
+  $("reset").addEventListener("click", () => { for (const k of ORDER) state.shocks[k] = 0; state.preset = ""; update(); });
+  $("share").addEventListener("click", async () => {
+    const link = encode();
+    try { await navigator.clipboard.writeText(link); $("share").textContent = "Link copied"; }
+    catch { history.replaceState(null, "", link); $("share").textContent = "Link is in the address bar"; }
+    setTimeout(() => { $("share").textContent = "Copy link to this scenario"; }, 2500);
+  });
+  $("rk-scale").addEventListener("input", (e) => { state.scale = Number(e.target.value); renderRakyat(); });
+  for (const r of document.querySelectorAll("input[name=by]")) r.addEventListener("change", renderSectors);
+  $("download").addEventListener("click", () => {
+    const quarters = nextQuarters(M.start.quarter, HORIZON);
+    const cols = ["npl_pct", "npl_bn", "loans_bn", "loan_growth_yoy", "car_pct", "loss_bn", "base_npl_bn", "base_loans_bn", "base_loan_growth_yoy", "base_car_pct"];
+    const lines = [["quarter", ...cols].join(","), ...quarters.map((q, t) => [q, ...cols.map((c) => latest[c][t].toFixed(4))].join(","))];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
+    a.download = "scenario.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+}
+
+function route(first = false) {
+  const [name, query] = location.hash.slice(1).split("?");
+  const page = PAGES[name] ? name : "simulator";
+  if (query && page === "simulator") { decode(query); showControls(); }
+  for (const key of Object.keys(PAGES)) $(`page-${key}`).hidden = key !== page;
+  for (const a of document.querySelectorAll(".top nav a")) { if (a.hash === `#${page}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+  if (page === "simulator" || page === "rakyat" || !drawn.has(page)) PAGES[page]();
+  drawn.add(page);
+  if (!first) { window.scrollTo(0, 0); $("main").focus({ preventScroll: true }); }
+}
+
+async function load(name) {
+  const reply = await fetch(`data/${name}.json`, { cache: "no-cache" });
+  if (!reply.ok) throw new Error(`${name}: ${reply.status}`);
+  return reply.json();
+}
+
+try {
+  [M, H, S, STATUS] = await Promise.all(["models", "history", "sectors", "status"].map(load));
+  usePreset("worked");
+  buildControls();
+  showControls();
+  $("asof").textContent = `Data to ${pretty(STATUS.latest_quarter)}. Last checked ${longDate(STATUS.last_successful_check)}.`;
+  await document.fonts.ready;
+  route(true);
+  window.addEventListener("hashchange", () => { if (location.hash !== "#main") route(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawn.clear(); route(true); });
+} catch (error) {
+  $("headline").textContent = "The figures did not load.";
+  $("problem").hidden = false;
+  $("problem").textContent = "Check your connection and reload the page. If it keeps happening, the data files may be missing from the site.";
+  console.error(error);
+}

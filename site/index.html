@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malaysia Banking Scenario Simulator</title>
+<meta name="description" content="Move growth, jobs, prices, interest rates, the ringgit and oil, and see what could happen to Malaysian banks.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b4a4f'/%3E%3Cpath d='M5 21h9l5-11 8 0' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script defer src="vendor/plotly-basic.min.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="name" href="#simulator">Malaysia Banking Scenario Simulator</a>
+  <nav aria-label="Pages">
+    <a href="#simulator">Simulator</a>
+    <a href="#rakyat">Bank Rakyat</a>
+    <a href="#history">History</a>
+    <a href="#sectors">Sectors</a>
+    <a href="#accuracy">Accuracy</a>
+    <a href="#method">Data and method</a>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+<p id="problem" class="problem" hidden></p>
+
+<section id="page-simulator" class="page">
+  <h1 id="headline" aria-live="polite">Loading the latest figures…</h1>
+  <p id="subline" class="subline"></p>
+  <div class="bench">
+    <form id="controls" class="controls" autocomplete="off">
+      <label class="field" for="preset">Start from a scenario</label>
+      <select id="preset"></select>
+      <p id="preset-note" class="hint"></p>
+      <div id="sliders"></div>
+      <fieldset class="choice"><legend>The shock lasts</legend>
+        <label><input type="radio" name="lasts" value="4" checked> One year</label>
+        <label><input type="radio" name="lasts" value="8"> Two years</label>
+      </fieldset>
+      <p class="hint">It then fades over the following year.</p>
+      <details id="assumptions"><summary>Change the assumptions</summary>
+        <fieldset class="choice stack"><legend>How bad loans react</legend>
+          <label><input type="radio" name="lens" value="research" checked> As published IMF research finds</label>
+          <label><input type="radio" name="lens" value="history"> As they have in Malaysia since 2007</label>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="clearing" checked> Bad loans clear at Malaysia’s usual pace</label>
+        <div class="slider"><label for="loss">Share of new bad loans that is lost</label><output id="loss-out" for="loss"></output><input type="range" id="loss" min="10" max="90" step="5" value="40"></div>
+        <div class="slider"><label for="profit">Share of bank profits used to absorb losses</label><output id="profit-out" for="profit"></output><input type="range" id="profit" min="0" max="100" step="5" value="0"></div>
+      </details>
+      <div class="buttons"><button type="button" id="reset">Clear shocks</button><button type="button" id="share">Copy link to this scenario</button></div>
+    </form>
+    <div class="results">
+      <div class="key" aria-hidden="true"><span class="k-past">Actual</span><span class="k-base">No shock</span><span class="k-shock">Your scenario</span><span class="k-band">Range of estimates</span></div>
+      <figure><figcaption>Bad loans, % of all loans</figcaption><div id="c-npl" class="chart"></div></figure>
+      <figure><figcaption>Loan growth on a year earlier, %</figcaption><div id="c-loans" class="chart"></div></figure>
+      <figure><figcaption>Bank capital, % of risk-weighted assets</figcaption><div id="c-car" class="chart"></div></figure>
+    </div>
+  </div>
+  <h2>The numbers</h2>
+  <div class="scroll"><table id="t-results"></table></div>
+  <p><button type="button" id="download">Download as CSV</button></p>
+  <p class="note">This is a what-if tool, not a forecast. The range covers the middle 80% of plausible values for the estimated effects. It leaves out surprises the models know nothing about, and losses on bonds and shares.</p>
+</section>
+
+<section id="page-rakyat" class="page" hidden>
+  <h1 id="rk-headline"></h1>
+  <p class="subline">The same scenario you set in the simulator, applied to Bank Rakyat’s own starting point.</p>
+  <div class="bench">
+    <div class="controls">
+      <h2 class="small">Scenario in use</h2>
+      <dl id="rk-scenario" class="pairs"></dl>
+      <p><a href="#simulator">Change the scenario</a></p>
+      <div class="slider"><label for="rk-scale">Bank Rakyat’s reaction compared with the average bank</label><output id="rk-scale-out" for="rk-scale"></output><input type="range" id="rk-scale" min="0.3" max="2" step="0.1" value="1"></div>
+      <p class="hint">1.0 means the same reaction. Much of Bank Rakyat’s financing is personal financing to civil servants repaid by salary deduction, which argues for less than 1. No published estimate exists, so this is your judgement.</p>
+    </div>
+    <div class="results">
+      <div class="key" aria-hidden="true"><span class="k-past">Actual</span><span class="k-base">No shock</span><span class="k-shock">Your scenario</span></div>
+      <figure><figcaption>Bank Rakyat impaired financing, % of all financing</figcaption><div id="c-rk-npl" class="chart"></div></figure>
+      <figure><figcaption>Bank Rakyat capital ratio, % (Basel I)</figcaption><div id="c-rk-car" class="chart"></div></figure>
+    </div>
+  </div>
+  <h2>The numbers</h2>
+  <div class="scroll"><table id="t-rakyat"></table></div>
+  <h2>Compared with all banks</h2>
+  <p>Bank Rakyat’s impaired ratio has been higher than the national ratio in every period shown.</p>
+  <div id="c-rk-history" class="chart tall"></div>
+  <details><summary>Figures and sources</summary><div class="scroll"><table id="t-rk-sources"></table></div></details>
+  <p class="note">An independent illustration built from published figures. Bank Rakyat did not provide or review it. Its capital ratio uses Basel I, so it cannot be compared with the national ratio. Risk-weighted assets for the end of 2025 are estimated from earlier reports.</p>
+</section>
+
+<section id="page-history" class="page" hidden>
+  <h1>Twenty years of the economy and the banks</h1>
+  <p class="subline">Shaded bands mark the 2008–09 financial crisis and the COVID-19 period.</p>
+  <div id="history" class="multiples"></div>
+</section>
+
+<section id="page-sectors" class="page" hidden>
+  <h1 id="sector-headline"></h1>
+  <fieldset class="choice"><legend>Show loans by</legend>
+    <label><input type="radio" name="by" value="sector" checked> Who borrows</label>
+    <label><input type="radio" name="by" value="purpose"> What the loan is for</label>
+  </fieldset>
+  <figure><figcaption>Bad loans, % of loans in each group</figcaption><div id="c-sectors" class="chart"></div></figure>
+  <div class="scroll"><table id="t-sectors"></table></div>
+</section>
+
+<section id="page-accuracy" class="page prose" hidden>
+  <h1>How far to trust this</h1>
+  <div id="accuracy"></div>
+</section>
+
+<section id="page-method" class="page prose" hidden>
+  <h1>Data and method</h1>
+  <div id="method"></div>
+</section>
+</main>
+<footer><p id="asof"></p><p>An independent project. Not produced or endorsed by Bank Negara Malaysia or any bank. <a href="https://github.com/Avinnaash/malaysia-banking-scenario-simulator">Code and data on GitHub</a></p></footer>
+</body>
+</html>

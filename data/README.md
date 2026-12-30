@@ -32,5 +32,5 @@ Money values are in RM millions and ratios in percent.
 - **Break in 2011Q1.** The capital ratio falls from 17.5% to 14.3% in one quarter. The cause has not been confirmed.
 - **Income and provisions are year-to-date totals.** Convert them to quarterly flows before modelling. Dividends are not observed.
 - **Detailed sectors have no impaired-loan figures.** Only the total and main sectors do.
-- **Coverage.** BNM's banking system data cover commercial, Islamic and investment banks. Bank Rakyat is a development financial institution and is not shown separately.
+- **Coverage.** BNM's banking system data cover commercial, Islamic and investment banks. Bank Rakyat is a development financial institution, so its own figures are kept separately in `manual/bank_rakyat.csv`.
 - **Files not updated.** The ADB, ILO and IMF Labor Statistics files cover closed historical periods, so the job does not download them again.

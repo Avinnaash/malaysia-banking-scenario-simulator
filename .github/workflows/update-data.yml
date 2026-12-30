@@ -1,4 +1,4 @@
-name: Update data
+name: Update data and site
 
 on:
   schedule:
@@ -35,25 +35,35 @@ jobs:
           ACCEPT: ${{ inputs.accept_unusual && '--accept-unusual' || '' }}
         run: python scripts/update_data.py --report report.md $ACCEPT
 
+      - name: Update the models and site figures
+        id: models
+        if: steps.update.outcome == 'success'
+        continue-on-error: true
+        env:
+          ACCEPT: ${{ inputs.accept_unusual && '--accept-change' || '' }}
+        run: |
+          python scripts/build_models.py --report report.md $ACCEPT
+          node --test tests/engine.test.mjs
+
       - name: Save the result
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
+          if [ "${{ steps.models.outcome }}" = "success" ]; then git add data site/data; else git add data; fi
           if ! git diff --cached --quiet; then
-            git commit -m "Data check $(date -u +%F): ${{ steps.update.outcome }}"
+            git commit -m "Data check $(date -u +%F): data ${{ steps.update.outcome }}, models ${{ steps.models.outcome }}"
             git pull --rebase
             git push
           fi
 
       - name: Raise an alert
-        if: always() && steps.update.outcome == 'failure'
+        if: always() && (steps.update.outcome == 'failure' || steps.models.outcome == 'failure')
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
-            echo "The data update did not pass its checks, so the last good version is still in place."
+            echo "Something did not pass its checks, so the website still shows the last good version."
             echo
             cat report.md 2>/dev/null || echo "The script stopped before it could write a report."
             echo
@@ -68,3 +78,11 @@ jobs:
             gh issue create --title "Data update needs attention" --body-file alert.md
           fi
           exit 1
+
+  publish:
+    needs: update
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
