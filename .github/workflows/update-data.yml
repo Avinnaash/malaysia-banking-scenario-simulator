@@ -1,6 +1,8 @@
 name: Update data and site
 
 on:
+  push:
+    branches: [auto-update]
   schedule:
     - cron: "23 2 * * 1" # Mondays, 10:23 in Kuala Lumpur
   workflow_dispatch:
@@ -42,7 +44,7 @@ jobs:
         env:
           ACCEPT: ${{ inputs.accept_unusual && '--accept-change' || '' }}
         run: |
-          python scripts/build_models.py --report report.md $ACCEPT
+          python scripts/build_models.py --force --report report.md $ACCEPT
           node --test tests/engine.test.mjs
 
       - name: Save the result
@@ -79,10 +81,3 @@ jobs:
           fi
           exit 1
 
-  publish:
-    needs: update
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/pages.yml
