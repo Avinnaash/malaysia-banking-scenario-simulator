@@ -1,0 +1,20 @@
+﻿file,downloaded,rows_or_observations,source,sha256
+data/raw/banking_balance_sheet_monthly.csv,2026-12-30,48416,https://data.bnm.gov.my/dataset/banking_balance_sheet_monthly.csv,fb361598295f201d0e3a2e2c21dfa22f03402c23c0921f70d2f0db0f5cddb521
+data/raw/banking_capital_monthly.csv,2026-12-30,664,https://data.bnm.gov.my/dataset/banking_capital_monthly.csv,bc2b3a44642e79a0b1d1d3051ddd138092493d595a13b0378ab8de1aadbe2448
+data/raw/opr_decisions.csv,2026-12-30,142,https://data.bnm.gov.my/dataset/opr_decisions.csv,dc32ac7ab11d697d9e0a45d5653083c9c473363b1d02bad41d6d4cd728eddce9
+data/raw/loans_mfrs9_monthly.csv,2026-12-30,1024,https://data.bnm.gov.my/dataset/loans_mfrs9_monthly.csv,16c1c7a22e604ec3ad64d78d0ed0dfc58acd4a1817dc2432935afb9bde37d259
+data/raw/loans_purpose_monthly.csv,2026-12-30,6656,https://data.bnm.gov.my/dataset/loans_purpose_monthly.csv,759d01d08d277d06d4bd645cbf86016e3973a1fb4f28674cf045073783fe952f
+data/raw/loans_sector_monthly.csv,2026-12-30,15616,https://data.bnm.gov.my/dataset/loans_sector_monthly.csv?download=1,df928c8042e605cd4db283df4eb4607b6c1458720019397eb6497d1dc8d1d2d7
+data/raw/interest_rates_monthly.csv,2026-12-30,5891,https://data.bnm.gov.my/dataset/interest_rates_monthly.csv,a632a5b2984a1a6b560640e5cf75a4fede0d0f675c65e02d7c8cb07288480fc6
+data/raw/UEM00.csv,2026-12-30,404,https://data.bnm.gov.my/file/nsdp/UEM00.csv,c1ad61c5060f6cac46c700dd2c986d8250ae6149e51e1a0b73f044314c4cad46
+data/raw/FSI00.csv,2026-12-30,1766,https://data.bnm.gov.my/file/nsdp/FSI00.csv,c5e2f610b4f713d6731b504c46508d22330bda064ddc7a3137f3563130907c1e
+data/raw/gdp_qtr_real.csv,2026-12-30,136,https://storage.dosm.gov.my/gdp/gdp_qtr_real.csv,5757a70f47ddbb6d48f847c6b9dc6d826f365775d20baef34b9f50bd6c0dfee7
+data/raw/lfs_qtr.csv,2026-12-30,67,https://storage.dosm.gov.my/labour/lfs_qtr.csv,5b8450a8753abe1803f1fb5c3199d3f9215e96176195751271b526fde14ffe03
+data/raw/cpi_2d_inflation.csv,2026-12-30,7868,https://storage.dosm.gov.my/cpi/cpi_2d_inflation.csv,043ed51652eec075b5067e830fef6405ada12a69435b456129e082bdb5a7dca7
+data/raw/exchange_rates_monthly.csv,2026-12-30,1795,https://storage.data.gov.my/finsector/exr/monthly.csv,7dbee2c7dc56abe050dc8c59917200e93a8a25fcc97fce0ef12e14aefc9f526e
+data/raw/MCOILBRENTEU.csv,2026-12-30,475,https://fred.stlouisfed.org/graph/fredgraph.csv?id=MCOILBRENTEU,3dbd131953b3de629c7e547f5eb6555d299bcaac3e26ba59ec1596b95dbfdd16
+data/raw/IMF_MYS_FSIBSIS.xml,2026-12-30,9957,https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.STA/FSIBSIS/~/MYS?format=csvfile,0dc19c93089a8c9fca455b10c33aeb08b38954620a9b7a6c9695e09050f632bb
+data/raw/IMF_MYS_FSIC.xml,2026-12-30,6542,https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.STA/FSIC/~/MYS,9eab8add2a9e7d7d6a32528d822a42d166b188bc3c85ca2994dee6037b62d99b
+data/raw/IMF_MYS_LS.xml,2026-12-30,3266,https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.STA/LS/~/MYS,7dd8ff0cf881477141ba4831472c55b5f611120240aa1d1d4cc0f51ad357fede
+data/raw/ILOSTAT_UNE_DEAP_SEX_AGE_RT_Q.csv.gz,2026-12-30,665834,https://rplumber.ilo.org/data/indicator/?id=UNE_DEAP_SEX_AGE_RT_Q&format=.csv.gz,0cabf29d0a9627f2d2ed86fa46dbf6b8433d907023172ab45924c5a6c9c1a4e2
+data/raw/ADB_Malaysia_GDP_2006_2015.csv,2026-12-14,40,https://aric.adb.org/database/economic-financial-indicators-result?cty=83&frq=4&mode=preview&prec=3&predefined=15 | ASEAN5_Reference.zip / Quarterly/GDP_sources.csv,3f161053b082c2e87a8dc9c009227f2b57421799dca4e4d81f961b1ac4e5c5b7
