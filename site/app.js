@@ -324,7 +324,7 @@ function renderMethod() {
     <li>Asian Development Bank: growth before 2016</li>
     <li>Bank Rakyat reports, RAM Ratings and press coverage: the Bank Rakyat page</li>
   </ul>
-  <p>“Bad loans” means gross impaired or non-performing loans. <a href="${REPO}/blob/main/data/README.md">Definitions and known issues</a>, <a href="${REPO}/blob/main/data/ATTRIBUTION.md">credits and reuse terms</a>, <a href="${REPO}/tree/main/data/clean">download the data</a>.</p>`;
+  <p>“Bad loans” means gross impaired or non-performing loans. <a href="glossary.pdf" download="Glossary - Malaysia Banking Scenario Simulator.pdf">Glossary of terms (PDF)</a>, <a href="${REPO}/blob/main/data/README.md">Definitions and known issues</a>, <a href="${REPO}/blob/main/data/ATTRIBUTION.md">credits and reuse terms</a>, <a href="${REPO}/tree/main/data/clean">download the data</a>.</p>`;
 }
 
 const PAGES = { simulator: renderSimulator, rakyat: renderRakyat, history: renderHistory, sectors: renderSectors, accuracy: renderAccuracy, method: renderMethod };

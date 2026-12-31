@@ -16,6 +16,7 @@ This is a what-if tool, not a forecast. The [Accuracy page](https://avinnaash.gi
 | Estimate and backtest models | `scripts/build_models.py` | PyMC, statsmodels, pandera |
 | Scenario engine | `scripts/engine.py`, `site/engine.js` | Python and JavaScript versions, tested to match |
 | Website | `site/` | HTML, JavaScript, Plotly.js |
+| Glossary of terms | `site/glossary.pdf`, built by `scripts/build_glossary.py` | ReportLab |
 | Weekly update and hosting | `.github/workflows/` | GitHub Actions, GitHub Pages |
 
 **Bad loans** respond to growth, unemployment and the OPR. Malaysian data since 2007 show almost no such link, partly because old bad loans were being cleared and because of repayment holidays during COVID-19. The default therefore uses published estimates for 26 advanced economies ([Nkusu 2011, IMF WP/11/161](https://www.imf.org/external/pubs/ft/wp/2011/wp11161.pdf)), with bad loans clearing at Malaysia's own pace. The Malaysian estimates can be selected instead.
