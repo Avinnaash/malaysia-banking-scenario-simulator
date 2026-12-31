@@ -24,7 +24,8 @@ from engine import DRIVERS, simulate  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 CLEAN, OUT = ROOT / "data" / "clean", ROOT / "site" / "data"
-RAKYAT = ROOT / "data" / "manual" / "bank_rakyat.csv"
+RAKYAT = ROOT / "data" / "manual" / "bank_rakyat.csv"  # for the offline version only
+OFFLINE = ROOT / "offline" / "bank_rakyat.json"
 FIRST = "2007Q2"
 # Repayment holidays hid bad loans in these quarters, so no model is fitted to them.
 COVID = ("2020Q2", "2021Q4")
@@ -371,9 +372,19 @@ def check_against_published(new, old):
         raise NeedsReview("the worked example or accuracy changed sharply. " + "; ".join(moved))
 
 
+def write_bank_rakyat(main, models):
+    out = bank_rakyat(main, models["start"]["loan_growth_q"])
+    case = models["presets"][0]
+    result = simulate(out["start"], models["npl"]["research"]["coef"], models["loans"]["coef"],
+                      case["shocks"], case["lasts"], 0.4, 0, 0.7)
+    out["check"] = {"preset": case["id"], "lens": "research", "loss_rate": 0.4, "profit_used": 0, "scale": 0.7,
+                    **{k: result[k] for k in ("npl_pct", "loan_growth_yoy", "car_pct", "npl_bn")}}
+    write(OFFLINE, out)
+
+
 def fingerprint():
     digest = hashlib.sha256()
-    for path in (CLEAN / "Malaysia_Quarterly.csv", CLEAN / "Banking_Additional.csv", RAKYAT,
+    for path in (CLEAN / "Malaysia_Quarterly.csv", CLEAN / "Banking_Additional.csv",
                  Path(__file__), Path(__file__).with_name("engine.py")):
         digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return digest.hexdigest()
@@ -412,7 +423,6 @@ def build(main, extra):
                   "summary": summary(fitted["loans"]), "draws": compact(fitted["loans"], rng)},
         "plain": plain, "quarters_used": used, "rhat": rhats,
         "presets": presets(main, last),
-        "bank_rakyat": bank_rakyat(main, start["loan_growth_q"]),
         "backtest": {"scores": scores, "one_year": {
             c: [r if isinstance(r, str) else round(r, 3) for r in table[table["h"] == 4][c]]
             for c in table.columns if c not in ("origin", "h")}},
@@ -432,10 +442,6 @@ def build(main, extra):
             models["checks"].append({"preset": p["id"], "lens": lens, "loss_rate": 0.6, "profit_used": 0.25,
                                      "npl_pct": result["npl_pct"], "loan_growth_yoy": result["loan_growth_yoy"],
                                      "car_pct": result["car_pct"], "npl_bn": result["npl_bn"]})
-    rakyat = simulate(models["bank_rakyat"]["start"], stress_coef, models["loans"]["coef"],
-                      models["presets"][0]["shocks"], 4, 0.4, 0, 0.7)
-    models["checks"].append({"preset": "worked", "lens": "research", "loss_rate": 0.4, "profit_used": 0, "scale": 0.7,
-                             "rakyat": True, **{k: rakyat[k] for k in ("npl_pct", "loan_growth_yoy", "car_pct", "npl_bn")}})
     return models
 
 
@@ -457,9 +463,11 @@ def main():
             write(path, models)
             print(f"Models re-estimated with data to {models['data_quarter']}.")
         else:
+            models = old
             print("Data and code unchanged, so the models were kept.")
         write_history(data)
         write_sectors()
+        write_bank_rakyat(data, models)
         shutil.copy(ROOT / "data" / "status.json", OUT / "status.json")
     except (NeedsReview, pa.errors.SchemaError) as error:
         message = f"- needs review: models: {error}"

@@ -43,13 +43,14 @@ jobs:
           ACCEPT: ${{ inputs.accept_unusual && '--accept-change' || '' }}
         run: |
           python scripts/build_models.py --report report.md $ACCEPT
+          python scripts/build_offline.py
           node --test tests/engine.test.mjs
 
       - name: Save the result
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ "${{ steps.models.outcome }}" = "success" ]; then git add data site/data; else git add data; fi
+          if [ "${{ steps.models.outcome }}" = "success" ]; then git add data site/data offline; else git add data; fi
           if ! git diff --cached --quiet; then
             git commit -m "Data check $(date -u +%F): data ${{ steps.update.outcome }}, models ${{ steps.models.outcome }}"
             git pull --rebase

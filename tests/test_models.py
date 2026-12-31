@@ -63,3 +63,9 @@ def test_quick_fit_recovers_known_effects():
     x.insert(0, "y", 2 * x["a"] - x["c"] + rng.normal(scale=0.1, size=400))
     beta = b.fit_quick(x, {"a": (0, 10), "c": (0, 10)})
     assert np.allclose(beta, [2, -1], atol=0.03)
+
+
+def test_the_published_site_leaves_out_bank_rakyat():
+    for path in (ROOT / "site").rglob("*"):
+        if path.suffix in (".html", ".js", ".mjs", ".css", ".json"):
+            assert "rakyat" not in path.read_text(encoding="utf-8").lower(), path

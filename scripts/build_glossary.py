@@ -1,4 +1,5 @@
-"""Build site/glossary.pdf, the downloadable list of terms used on the site.
+"""Build the downloadable list of terms: site/glossary.pdf for the site, and
+offline/glossary.pdf for the offline version, which adds the Bank Rakyat terms.
 
     pip install reportlab fonttools brotli
     python scripts/build_glossary.py
@@ -112,7 +113,7 @@ SECTIONS = [
          "faces limits on payouts such as dividends.", "The dashed line on the capital chart.", ["Basel"]),
         ("Basel I and Basel III", "Two generations of global bank capital rules. Basel I, from 1988, set the 8% standard with simple risk "
          "weights. Basel III is the current version and is stricter about what counts as capital.",
-         "The national ratio uses Basel III and Bank Rakyat’s uses Basel I, so don’t compare them.", ["Basel 1988", "Basel"]),
+         "The 10.5% line follows Basel III.", ["Basel 1988", "Basel"]),
         ("Capital relief", "A rise in the capital ratio that comes from having fewer risk-weighted assets, not more capital.",
          "Left out on purpose, so slower lending never makes banks look safer.", []),
     ]),
@@ -147,6 +148,16 @@ SECTIONS = [
          "The comparison on the Accuracy page.", ["FPP"]),
     ]),
 ]
+
+# Terms that only the offline version's Bank Rakyat page uses.
+OFFLINE_ONLY = {"Impaired financing", "Salary deduction"}
+OFFLINE_NOTES = {"Basel I and Basel III": "The national ratio uses Basel III and Bank Rakyat’s uses Basel I, so don’t compare them."}
+
+
+def sections(offline):
+    if offline:
+        return [(name, [(t, d, OFFLINE_NOTES.get(t, use), s) for t, d, use, s in entries]) for name, entries in SECTIONS]
+    return [(name, [e for e in entries if e[0] not in OFFLINE_ONLY]) for name, entries in SECTIONS]
 
 
 def register_fonts(folder):
@@ -188,7 +199,8 @@ def furniture(canvas, doc):
     canvas.restoreState()
 
 
-def build(path):
+def build(path, offline=False):
+    chosen = sections(offline)
     title = style("title", 26, 30, "Heading", PINE, spaceAfter=8)
     heading = style("heading", 16, 20, "Heading", PINE, spaceBefore=14, spaceAfter=5)
     body = style("body", 11, 15.5, spaceAfter=7)
@@ -202,7 +214,7 @@ def build(path):
         p.outline = text
         return p
 
-    count = sum(len(entries) for _, entries in SECTIONS)
+    count = sum(len(entries) for _, entries in chosen)
     story = [
         Paragraph("Glossary of terms", title),
         Paragraph(f"Plain-language meanings for the {count} economic, banking and forecasting terms used in the "
@@ -210,7 +222,7 @@ def build(path):
         Paragraph("Definitions are written in our own words. The numbers in square brackets show the textbook or official source each one "
                   "follows, listed at the end. Entries without a number are this project’s own explanations.", body),
     ]
-    for name, entries in SECTIONS:
+    for name, entries in chosen:
         story += [CondPageBreak(30 * mm), section(name)]
         rows = []
         for word, text, use, sources in entries:
@@ -244,4 +256,5 @@ if __name__ == "__main__":
     assert not unused, f"sources never cited: {unused}"
     with tempfile.TemporaryDirectory() as folder:
         register_fonts(folder)
-        print(build(ROOT / "site" / "glossary.pdf"), "terms written")
+        print(build(ROOT / "site" / "glossary.pdf"), "terms in the site glossary")
+        print(build(ROOT / "offline" / "glossary.pdf", offline=True), "terms in the offline glossary")

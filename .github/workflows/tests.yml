@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    paths: ["scripts/**", "tests/**", "site/engine.js", "data/manual/**", "requirements.txt"]
+    paths: ["scripts/**", "tests/**", "site/**", "offline/**", "data/manual/**", "requirements.txt"]
   pull_request:
 
 permissions:

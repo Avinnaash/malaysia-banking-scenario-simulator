@@ -22,7 +22,7 @@ const CONTROLS = {
 const ORDER = Object.keys(CONTROLS);
 
 let M, H, S, STATUS;
-const state = { shocks: {}, lasts: 4, lens: "research", clearing: true, loss: 40, profit: 0, scale: 1, preset: "worked" };
+const state = { shocks: {}, lasts: 4, lens: "research", clearing: true, loss: 40, profit: 0, preset: "worked" };
 const drawn = new Set();
 
 // ---------- words
@@ -181,32 +181,6 @@ function renderSimulator() {
   table("t-results", RESULT_HEAD, resultRows(r, start, { ratio: "Bad loans, % of all loans", bad: "Bad loans", growth: "Loan growth on a year earlier" }));
 }
 
-function renderRakyat() {
-  const { start, history } = M.bank_rakyat;
-  const r = run(start, { scale: state.scale });
-  $("rk-headline").textContent = headline(r, start, "Bank Rakyat’s impaired financing").replace("stay ", "stays ").replace(" climb ", " climbs ").replace(" ease ", " eases ");
-  $("rk-scenario").innerHTML = ORDER.map((k) => `<dt>${CONTROLS[k].label}</dt><dd>${signed(state.shocks[k], CONTROLS[k].d)}${CONTROLS[k].unit}</dd>`).join("")
-    + `<dt>Lasts</dt><dd>${state.lasts === 4 ? "One year" : "Two years"}</dd>`;
-  $("rk-scale-out").textContent = `${state.scale.toFixed(1)}×`;
-  const from = history.quarters.indexOf("2023Q4");
-  const past = { pastX: history.quarters.slice(from), past: history.impaired_pct.slice(from) };
-  projection("c-rk-npl", { ...past, base: Array(HORIZON).fill(start.npl_pct), shock: r.npl_pct, span: 1 });
-  projection("c-rk-car", { ...past, past: history.capital_pct.slice(from), base: r.base_car_pct, shock: r.car_pct, span: 4 });
-  table("t-rakyat", RESULT_HEAD, resultRows(r, start, { ratio: "Impaired financing, % of all financing", bad: "Impaired financing", growth: "Financing growth on a year earlier" }));
-  if (drawn.has("rakyat")) return;
-  const x = history.quarters.map(quarterDate);
-  const tip = "%{y:.2f}%";
-  const end = x.length - 1;
-  const tag = (y, text) => ({ x: x[end], y, text, xanchor: "left", xshift: 9, showarrow: false, font: { size: 13, color: css("--ink") } });
-  const mark = (color) => ({ size: 8, color, line: { width: 2, color: css("--page") } });
-  Plotly.react("c-rk-history", [
-    { x, y: history.national_pct, name: "All banks", mode: "lines+markers", line: line(css("--base")), marker: mark(css("--base")), hovertemplate: tip },
-    { x, y: history.impaired_pct, name: "Bank Rakyat", mode: "lines+markers", line: line(css("--past")), marker: mark(css("--past")), hovertemplate: tip },
-  ], layout({ margin: { l: 38, r: 100, t: 10, b: 30 }, xaxis: { type: "date", hoverformat: "%B %Y", tickvals: ["2018-12-30", "2020-12-30", "2022-12-30", "2024-12-30"], ticktext: ["End 2018", "End 2020", "End 2022", "End 2024"] }, yaxis: { rangemode: "tozero" }, annotations: [tag(history.national_pct[end], "All banks"), tag(history.impaired_pct[end], "Bank Rakyat")] }), CONFIG);
-  table("t-rk-sources", ["Quarter", "Bank Rakyat, %", "All banks, %", "Source for Bank Rakyat"],
-    history.quarters.map((q, i) => [pretty(q), history.impaired_pct[i].toFixed(2), history.national_pct[i].toFixed(2), `<a href="${history.urls[i]}">${history.sources[i]}</a>`]), [3]);
-}
-
 const SERIES = [
   ["gdp_yoy_pct", "Economic growth on a year earlier, %", 1], ["unemployment_pct", "Unemployment, %", 1], ["cpi_yoy_pct", "Inflation, %", 1],
   ["opr_eoq_pct", "Overnight Policy Rate, %", 2], ["usd_myr_avg", "Ringgit per US dollar", 2], ["brent_usd_bbl", "Brent oil, US$ a barrel", 0],
@@ -305,7 +279,7 @@ function renderAccuracy() {
 function renderMethod() {
   const u = M.quarters_used;
   $("method").innerHTML = `
-  <p>A weekly job downloads the latest official figures, checks them, updates the models and rebuilds this site. Data now run to <strong>${pretty(STATUS.latest_quarter)}</strong>. The last successful check was on <strong>${longDate(STATUS.last_successful_check)}</strong>. Bank Rakyat’s figures are the exception: they are entered by hand.</p>
+  <p>A weekly job downloads the latest official figures, checks them, updates the models and rebuilds this site. Data now run to <strong>${pretty(STATUS.latest_quarter)}</strong>. The last successful check was on <strong>${longDate(STATUS.last_successful_check)}</strong>.</p>
   <h2>How a scenario is worked out</h2>
   <ol>
     <li><strong>Bad loans.</strong> Growth, unemployment and the OPR push the bad loan ratio up or down each quarter. The gap from today then closes by about ${fixed(-100 * M.npl.research.coef.own, 0)}% a quarter, Malaysia’s own pace since 2007.</li>
@@ -322,12 +296,12 @@ function renderMethod() {
     <li>International Monetary Fund: loans, bad loans, bank profits, early unemployment and capital</li>
     <li>U.S. Energy Information Administration, through FRED: Brent oil</li>
     <li>Asian Development Bank: growth before 2016</li>
-    <li>Bank Rakyat reports, RAM Ratings and press coverage: the Bank Rakyat page</li>
   </ul>
   <p>“Bad loans” means gross impaired or non-performing loans. <a href="glossary.pdf" download="Glossary - Malaysia Banking Scenario Simulator.pdf">Glossary of terms (PDF)</a>, <a href="${REPO}/blob/main/data/README.md">Definitions and known issues</a>, <a href="${REPO}/blob/main/data/ATTRIBUTION.md">credits and reuse terms</a>, <a href="${REPO}/tree/main/data/clean">download the data</a>.</p>`;
 }
 
-const PAGES = { simulator: renderSimulator, rakyat: renderRakyat, history: renderHistory, sectors: renderSectors, accuracy: renderAccuracy, method: renderMethod };
+const PAGES = { simulator: renderSimulator, history: renderHistory, sectors: renderSectors, accuracy: renderAccuracy, method: renderMethod };
+const FOLLOWS_SCENARIO = new Set(["simulator"]); // redrawn on each visit, since the sliders change them
 
 // ---------- controls and links
 
@@ -404,7 +378,6 @@ function buildControls() {
     catch { history.replaceState(null, "", link); $("share").textContent = "Link is in the address bar"; }
     setTimeout(() => { $("share").textContent = "Copy link to this scenario"; }, 2500);
   });
-  $("rk-scale").addEventListener("input", (e) => { state.scale = Number(e.target.value); renderRakyat(); });
   for (const r of document.querySelectorAll("input[name=by]")) r.addEventListener("change", renderSectors);
   $("download").addEventListener("click", () => {
     const quarters = nextQuarters(M.start.quarter, HORIZON);
@@ -424,12 +397,14 @@ function route(first = false) {
   if (query && page === "simulator") { decode(query); showControls(); }
   for (const key of Object.keys(PAGES)) $(`page-${key}`).hidden = key !== page;
   for (const a of document.querySelectorAll(".top nav a")) { if (a.hash === `#${page}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
-  if (page === "simulator" || page === "rakyat" || !drawn.has(page)) PAGES[page]();
+  if (FOLLOWS_SCENARIO.has(page) || !drawn.has(page)) PAGES[page]();
   drawn.add(page);
   if (!first) { window.scrollTo(0, 0); $("main").focus({ preventScroll: true }); }
 }
 
+// The offline copy carries its figures inside the page.
 async function load(name) {
+  if (globalThis.EMBEDDED) return EMBEDDED[name];
   const reply = await fetch(`data/${name}.json`, { cache: "no-cache" });
   if (!reply.ok) throw new Error(`${name}: ${reply.status}`);
   return reply.json();

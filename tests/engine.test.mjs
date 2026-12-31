@@ -5,12 +5,13 @@ import test from "node:test";
 import { DRIVERS, range, simulate } from "../site/engine.js";
 
 const models = JSON.parse(readFileSync(new URL("../site/data/models.json", import.meta.url)));
+const rakyat = JSON.parse(readFileSync(new URL("../offline/bank_rakyat.json", import.meta.url)));
 const start = models.start;
 
-for (const check of models.checks) {
+for (const check of [...models.checks, { ...rakyat.check, rakyat: true }]) {
   test(`${check.rakyat ? "Bank Rakyat, " : ""}${check.preset}, ${check.lens}`, () => {
     const p = models.presets.find((x) => x.id === check.preset);
-    const r = simulate(check.rakyat ? models.bank_rakyat.start : start, models.npl[check.lens].coef, models.loans.coef, p.shocks,
+    const r = simulate(check.rakyat ? rakyat.start : start, models.npl[check.lens].coef, models.loans.coef, p.shocks,
       { lasts: p.lasts, lossRate: check.loss_rate, profitUsed: check.profit_used, scale: check.scale ?? 1 });
     for (const key of ["npl_pct", "loan_growth_yoy", "car_pct", "npl_bn"]) {
       check[key].forEach((v, t) => assert.ok(Math.abs(v - r[key][t]) < 1e-8, `${key} quarter ${t + 1}`));
