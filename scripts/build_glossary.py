@@ -37,6 +37,8 @@ SOURCES = {
     "Basel": ("Basel Committee on Banking Supervision, <i>Basel Framework</i>, risk-based capital requirements (RBC20 and "
               "RBC30).",
               "https://www.bis.org/committees/bcbs/basel-framework/standard/rbc?allChapters=true"),
+    "Basel LGD": ("Basel Committee on Banking Supervision, <i>Basel Framework</i>, risk components for credit risk (CRE32).",
+                  "https://www.bis.org/committees/bcbs/basel-framework/81396/chapter-no-footnotes.pdf"),
     "Basel 1988": ("Basel Committee on Banking Supervision, <i>International Convergence of Capital Measurement and "
                    "Capital Standards</i>, 1988, as amended.",
                    "https://www.bis.org/publ/bcbs04a.pdf"),
@@ -77,7 +79,7 @@ SECTIONS = [
          "The rate in force on the last day of each quarter.", ["BNM", "CORE"]),
         ("Exchange rate", "What one currency costs in another. Quoted as ringgit per US dollar, a higher number means a weaker "
          "ringgit (a depreciation) and a lower number a stronger one (an appreciation).",
-         "Shown as “Price of a US dollar in ringgit”.", ["CORE", "OpenStax"]),
+         "Shown as “Exchange rate (RM per US$)”.", ["CORE", "OpenStax"]),
         ("Brent crude oil", "A blend of oil from the North Sea whose price is the reference point for many other crude oils.",
          "In US dollars a barrel.", ["EIA"]),
         ("Point and basis point", "A point (percentage point) is the gap between two percentages: from 3% to 4% is one point. "
@@ -97,9 +99,12 @@ SECTIONS = [
         ("Salary deduction", "Repayments taken from a borrower’s pay before it reaches them, which lowers the chance of missed payments.",
          "", []),
         ("Bad loans clearing", "Bad loans leaving the books because they are repaid, recovered or written off.",
-         "“Malaysia’s usual pace” is the pace estimated since 2007.", []),
+         "“Banks clear bad loans over time” uses the pace estimated for Malaysia since 2007.", []),
         ("Credit loss", "The part of a bad loan the bank never gets back, after recoveries.",
-         "Set by “Share of new bad loans that is lost”.", []),
+         "", []),
+        ("Loss given default (LGD)", "How much of what a borrower owes at the moment of default the bank ends up losing, as a percentage. "
+         "At 40%, the bank loses RM40 of every RM100 owed.",
+         "Set by “Loss on each new bad loan”. It starts at 40%.", ["Basel LGD"]),
         ("Assets and liabilities", "What a bank owns, mostly loans, and what it owes, mostly deposits. A balance sheet lists both.",
          "", ["CORE", "OpenStax"]),
         ("Bank capital", "What is left for the owners when everything a bank owes is subtracted from everything it owns. Losses come out of this "
@@ -241,7 +246,7 @@ def build(path, offline=False):
     for key, (text, link) in SOURCES.items():
         story.append(Paragraph(f'<a name="source{order[key]}"/>[{order[key]}] {text} <a href="{link}" color="#0b4a4f"><u>Open source</u></a>',
                                style("source", 10.5, 14.5, leftIndent=20, firstLineIndent=-20, spaceAfter=5)))
-    story += [Spacer(1, 6), Paragraph("Sources were read on 31 December 2026. This is an independent project. None of the authors or "
+    story += [Spacer(1, 6), Paragraph("Sources were read on 31 December 2026 and 1 January 2027. This is an independent project. None of the authors or "
                                       "institutions listed has reviewed or endorsed this glossary or the simulator.", note)]
     doc = Glossary(str(path), pagesize=A4, title="Glossary of terms: Malaysia Banking Scenario Simulator",
                    author="Avinnaash Suresh", subject="Definitions of the economic and banking terms used on the site", lang="en-GB",

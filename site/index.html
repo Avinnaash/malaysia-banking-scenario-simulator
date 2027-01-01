@@ -31,27 +31,31 @@
 <p id="problem" class="problem" hidden></p>
 
 <section id="page-simulator" class="page">
+  <div class="aim">
+    <p><strong>Platform objective:</strong> To show how changes in the economy, such as slower growth, higher unemployment or rising interest rates, could affect Malaysia’s banks through their bad loans, loan growth and capital.</p>
+    <p><strong>Objective of this tab:</strong> To test a scenario and see what it could do to the banks over the next three years.</p>
+  </div>
   <h1 id="headline" aria-live="polite">Loading the latest figures…</h1>
   <p id="subline" class="subline"></p>
   <div class="bench">
     <form id="controls" class="controls" autocomplete="off">
-      <label class="field" for="preset">Start from a scenario</label>
+      <label class="field" for="preset">Scenario Selection</label>
       <select id="preset"></select>
       <p id="preset-note" class="hint"></p>
       <div id="sliders"></div>
-      <fieldset class="choice"><legend>The shock lasts</legend>
+      <fieldset class="choice"><legend>How long does it last?</legend>
         <label><input type="radio" name="lasts" value="4" checked> One year</label>
         <label><input type="radio" name="lasts" value="8"> Two years</label>
       </fieldset>
       <p class="hint">It then fades over the following year.</p>
       <details id="assumptions"><summary>Change the assumptions</summary>
-        <fieldset class="choice stack"><legend>How bad loans react</legend>
+        <fieldset class="choice stack"><legend>How bad loans react?</legend>
           <label><input type="radio" name="lens" value="research" checked> As published IMF research finds</label>
           <label><input type="radio" name="lens" value="history"> As they have in Malaysia since 2007</label>
         </fieldset>
-        <label class="check"><input type="checkbox" id="clearing" checked> Bad loans clear at Malaysia’s usual pace</label>
-        <div class="slider"><label for="loss">Share of new bad loans that is lost</label><output id="loss-out" for="loss"></output><input type="range" id="loss" min="10" max="90" step="5" value="40"></div>
-        <div class="slider"><label for="profit">Share of bank profits used to absorb losses</label><output id="profit-out" for="profit"></output><input type="range" id="profit" min="0" max="100" step="5" value="0"></div>
+        <label class="check"><input type="checkbox" id="clearing" checked> Banks clear bad loans over time</label>
+        <div class="slider"><label for="loss">Loss on each new bad loan (Loss given default (LGD))</label><output id="loss-out" for="loss"></output><input type="range" id="loss" min="10" max="90" step="5" value="40"></div>
+        <div class="slider"><label for="profit">Bank profits used to cover losses</label><output id="profit-out" for="profit"></output><input type="range" id="profit" min="0" max="100" step="5" value="0"></div>
       </details>
       <div class="buttons"><button type="button" id="reset">Clear shocks</button><button type="button" id="share">Copy link to this scenario</button></div>
     </form>
@@ -62,19 +66,21 @@
       <figure><figcaption>Bank capital, % of risk-weighted assets</figcaption><div id="c-car" class="chart"></div></figure>
     </div>
   </div>
-  <h2>The numbers</h2>
-  <div class="scroll"><table id="t-results"></table></div>
+  <h2>With and Without the Shock (Over Three Years)</h2>
+  <div class="scroll"><table id="t-results" class="centred"></table></div>
   <p><button type="button" id="download">Download as CSV</button></p>
-  <p class="note">This is a what-if tool, not a forecast. The range covers the middle 80% of plausible values for the estimated effects. It leaves out surprises the models know nothing about, and losses on bonds and shares.</p>
+  <p class="note">Treat this as a "what if", not a prediction. Eight in ten of our estimates landed in the shaded areas, but the actual outcome could differ because of unexpected events, or gains and losses on bonds and shares, that we haven't counted.</p>
 </section>
 
 <section id="page-history" class="page" hidden>
+  <p class="aim"><strong>Objective of this tab:</strong> To show how the economy and the banks have changed over the past twenty years, including through two crises.</p>
   <h1>Twenty years of the economy and the banks</h1>
   <p class="subline">Shaded bands mark the 2008–09 financial crisis and the COVID-19 period.</p>
   <div id="history" class="multiples"></div>
 </section>
 
 <section id="page-sectors" class="page" hidden>
+  <p class="aim"><strong>Objective of this tab:</strong> To show where bad loans are concentrated, by who borrows and by what the loan is for.</p>
   <h1 id="sector-headline"></h1>
   <fieldset class="choice"><legend>Show loans by</legend>
     <label><input type="radio" name="by" value="sector" checked> Who borrows</label>
@@ -85,15 +91,17 @@
 </section>
 
 <section id="page-accuracy" class="page prose" hidden>
+  <p class="aim"><strong>Objective of this tab:</strong> To show how far the results can be trusted, by testing the models on the past and comparing them with Bank Negara Malaysia’s own stress test.</p>
   <h1>How far to trust this</h1>
   <div id="accuracy"></div>
 </section>
 
 <section id="page-method" class="page prose" hidden>
+  <p class="aim"><strong>Objective of this tab:</strong> To explain where the data come from and how each result is worked out, so anyone can check it.</p>
   <h1>Data and method</h1>
   <div id="method"></div>
 </section>
 </main>
-<footer><p class="glossary"><a href="glossary.pdf" download="Glossary - Malaysia Banking Scenario Simulator.pdf">Download the glossary of terms (PDF)</a></p><p id="asof"></p><p>An independent project. Not produced or endorsed by Bank Negara Malaysia or any bank. <a href="https://github.com/Avinnaash/malaysia-banking-scenario-simulator">Code and data on GitHub</a></p></footer>
+<footer><p class="glossary"><a href="glossary.pdf" download="Glossary - Malaysia Banking Scenario Simulator.pdf">Glossary (PDF)</a></p><p id="asof"></p><p><a href="https://github.com/Avinnaash/malaysia-banking-scenario-simulator">Code and data on GitHub</a></p></footer>
 </body>
 </html>

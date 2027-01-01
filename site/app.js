@@ -12,12 +12,12 @@ const REPO = "https://github.com/Avinnaash/malaysia-banking-scenario-simulator";
 const MINIMUM = 10.5;
 
 const CONTROLS = {
-  gdp: { label: "Economic growth", min: -15, max: 5, step: 0.1, d: 1, unit: " pts", now: (v, s) => `${fixed(v)}% now, ${fixed(v + s)}% in the shock` },
+  gdp: { label: "Economic Growth", min: -15, max: 5, step: 0.1, d: 1, unit: " pts", now: (v, s) => `${fixed(v)}% now, ${fixed(v + s)}% in the shock` },
   unemployment: { label: "Unemployment", min: -1, max: 5, step: 0.1, d: 1, unit: " pts", now: (v, s) => `${fixed(v)}% now, ${fixed(v + s)}% in the shock` },
   cpi: { label: "Inflation", min: -4, max: 8, step: 0.1, d: 1, unit: " pts", now: (v, s) => `${fixed(v)}% now, ${fixed(v + s)}% in the shock` },
   opr: { label: "Overnight Policy Rate", min: -2, max: 3, step: 0.25, d: 2, unit: " pts", now: (v, s) => `${fixed(v, 2)}% now, ${fixed(v + s, 2)}% in the shock` },
-  usd_myr: { label: "Price of a US dollar in ringgit", min: -15, max: 40, step: 1, d: 0, unit: "%", now: (v, s) => `RM${v.toFixed(2)} now, RM${(v * (1 + s / 100)).toFixed(2)} in the shock` },
-  oil: { label: "Brent oil price", min: -70, max: 100, step: 1, d: 0, unit: "%", now: (v, s) => `$${v.toFixed(0)} now, $${(v * (1 + s / 100)).toFixed(0)} in the shock` },
+  usd_myr: { label: "Exchange rate (RM per US$)", min: -15, max: 40, step: 1, d: 0, unit: "%", now: (v, s) => `RM${v.toFixed(2)} now, RM${(v * (1 + s / 100)).toFixed(2)} in the shock` },
+  oil: { label: "Brent Oil Price (US$ per barrel)", min: -70, max: 100, step: 1, d: 0, unit: "%", now: (v, s) => `US$${v.toFixed(0)} now, US$${(v * (1 + s / 100)).toFixed(0)} in the shock` },
 };
 const ORDER = Object.keys(CONTROLS);
 
@@ -297,7 +297,7 @@ function renderMethod() {
     <li>U.S. Energy Information Administration, through FRED: Brent oil</li>
     <li>Asian Development Bank: growth before 2016</li>
   </ul>
-  <p>“Bad loans” means gross impaired or non-performing loans. <a href="glossary.pdf" download="Glossary - Malaysia Banking Scenario Simulator.pdf">Glossary of terms (PDF)</a>, <a href="${REPO}/blob/main/data/README.md">Definitions and known issues</a>, <a href="${REPO}/blob/main/data/ATTRIBUTION.md">credits and reuse terms</a>, <a href="${REPO}/tree/main/data/clean">download the data</a>.</p>`;
+  <p>“Bad loans” means gross impaired or non-performing loans. <a href="glossary.pdf" download="Glossary - Malaysia Banking Scenario Simulator.pdf">Glossary (PDF)</a>, <a href="${REPO}/blob/main/data/README.md">Definitions and known issues</a>, <a href="${REPO}/blob/main/data/ATTRIBUTION.md">credits and reuse terms</a>, <a href="${REPO}/tree/main/data/clean">download the data</a>.</p>`;
 }
 
 const PAGES = { simulator: renderSimulator, history: renderHistory, sectors: renderSectors, accuracy: renderAccuracy, method: renderMethod };
@@ -341,7 +341,7 @@ function showControls() {
   $("profit").value = state.profit; $("profit-out").textContent = `${state.profit}%`;
   const preset = M.presets.find((p) => p.id === state.preset);
   $("preset").value = preset ? preset.id : "";
-  $("preset-note").textContent = preset ? preset.note : "Your own mix of shocks.";
+  $("preset-note").textContent = preset ? preset.note : 'Move a slider to ask "what if?"';
 }
 
 function usePreset(id) {
@@ -415,7 +415,7 @@ try {
   usePreset("worked");
   buildControls();
   showControls();
-  $("asof").textContent = `Data to ${pretty(STATUS.latest_quarter)}. Last checked ${longDate(STATUS.last_successful_check)}.`;
+  $("asof").textContent = `Data updated as of ${longDate(STATUS.last_successful_check)}`;
   await document.fonts.ready;
   route(true);
   window.addEventListener("hashchange", () => { if (location.hash !== "#main") route(); });
