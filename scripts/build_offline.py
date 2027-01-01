@@ -50,7 +50,6 @@ def build():
     page = swap(page, '    <a href="#simulator">Simulator</a>\n', '    <a href="#simulator">Simulator</a>\n    <a href="#rakyat">Bank Rakyat</a>\n')
     page = swap(page, '<section id="page-history"', read(OFFLINE / "bank-rakyat.html") + '\n<section id="page-history"')
     page = page.replace('href="glossary.pdf"', f'href="{data_uri(OFFLINE / "glossary.pdf", "application/pdf")}"')
-    app = app.replace('href="glossary.pdf"', 'href="${$("asof").previousElementSibling.firstElementChild.href}"')
     scripts = (f"<script>{script_safe(read(SITE / 'vendor' / 'plotly-basic.min.js'))}</script>\n"
                f"<script>globalThis.EMBEDDED = {script_safe(json.dumps(figures, separators=(',', ':')))};</script>\n"
                f'<script type="module">\n{script_safe(engine)}\n{script_safe(app)}</script>\n')

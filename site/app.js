@@ -8,7 +8,6 @@ const tidy = (v, d) => String(Number(Math.abs(v).toFixed(d)));
 const pretty = (q) => q.replace("Q", " Q");
 const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const quarterDate = (q) => `${q.slice(0, 4)}-${String(3 * Number(q[5])).padStart(2, "0")}-30`;
-const REPO = "https://github.com/Avinnaash/malaysia-banking-scenario-simulator";
 const MINIMUM = 10.5;
 
 const CONTROLS = {
@@ -327,24 +326,23 @@ function renderMethod() {
   const u = M.quarters_used;
   $("method").innerHTML = `
   <p>A weekly job downloads the latest official figures, checks them, updates the models and rebuilds this site. Data now run to <strong>${pretty(STATUS.latest_quarter)}</strong>. The last successful check was on <strong>${longDate(STATUS.last_successful_check)}</strong>.</p>
-  <h2>How a scenario is worked out</h2>
+  <h2>How a scenario is worked out?</h2>
   <ol>
-    <li><strong>Bad loans.</strong> Growth, unemployment and the OPR push the bad loan ratio up or down each quarter. The gap from today then closes by about ${fixed(-100 * M.npl.research.coef.own, 0)}% a quarter, Malaysia’s own pace since 2007.</li>
-    <li><strong>Loan growth.</strong> Starts from the average of the last two years and responds to all six inputs, using effects estimated from Malaysian data.</li>
-    <li><strong>Losses.</strong> A share of the extra bad loans is lost, 40% unless you change it. Bank Negara’s own stress test implies roughly that for lending in Malaysia.</li>
-    <li><strong>Capital.</strong> Those losses come off bank capital, which otherwise grows at its average pace over the last five years (RM${M.start.capital_added_q_bn.toFixed(1)} billion a quarter). The ${MINIMUM}% line is the 8% minimum plus the 2.5% conservation buffer.</li>
+    <li><strong>Bad loans</strong> <span class="dash">–</span> Growth, unemployment and the OPR push the bad loan ratio up or down each quarter. The gap from today then closes by about ${fixed(-100 * M.npl.research.coef.own, 0)}% a quarter, Malaysia’s own pace since 2007.</li>
+    <li><strong>Loan growth</strong> <span class="dash">–</span> Starts from the average of the last two years and responds to all six inputs, using effects estimated from Malaysian data.</li>
+    <li><strong>Losses</strong> <span class="dash">–</span> A share of the extra bad loans is lost, 40% unless you change it. Bank Negara’s own stress test implies roughly that for lending in Malaysia.</li>
+    <li><strong>Capital</strong> <span class="dash">–</span> Those losses come off bank capital, which otherwise grows at its average pace over the last five years (RM${M.start.capital_added_q_bn.toFixed(1)} billion a quarter). The ${MINIMUM}% line is the 8% minimum plus the 2.5% conservation buffer.</li>
   </ol>
-  <h2>How the effects were estimated</h2>
+  <h2>How the effects were estimated?</h2>
   <p>The Malaysian effects come from Bayesian regressions in PyMC, fitted to ${u.npl} quarters for bad loans and ${u.loans} for loan growth. They start from the research values, or from small effects where no research was available, and let the data revise them. Errors follow a Student-t distribution so odd quarters count for less. Ordinary regressions in statsmodels are run alongside as a check. The ranges come from ${M.npl.research.draws.length} draws of the estimates.</p>
   <h2>Data</h2>
-  <ul>
-    <li>Department of Statistics Malaysia: growth, inflation, unemployment</li>
-    <li>Bank Negara Malaysia: OPR, exchange rate, bank capital, loans by sector and purpose</li>
-    <li>International Monetary Fund: loans, bad loans, bank profits, early unemployment and capital</li>
-    <li>U.S. Energy Information Administration, through FRED: Brent oil</li>
-    <li>Asian Development Bank: growth before 2016</li>
-  </ul>
-  <p>“Bad loans” means gross impaired or non-performing loans. <a href="glossary.pdf" download="Glossary - Malaysia Banking Scenario Simulator.pdf">Glossary (PDF)</a>, <a href="${REPO}/blob/main/data/README.md">Definitions and known issues</a>, <a href="${REPO}/blob/main/data/ATTRIBUTION.md">credits and reuse terms</a>, <a href="${REPO}/tree/main/data/clean">download the data</a>.</p>`;
+  <ul class="sources">
+    <li><strong>Department of Statistics Malaysia (DOSM)</strong> <span class="dash">–</span> <em>economic growth, inflation, unemployment</em></li>
+    <li><strong>Bank Negara Malaysia (BNM)</strong> <span class="dash">–</span> <em>Overnight Policy Rate, exchange rate, bank capital, loans by sector and purpose</em></li>
+    <li><strong>International Monetary Fund (IMF)</strong> <span class="dash">–</span> <em>loans, bad loans, bank profits</em> (also unemployment and bank capital for the early years)</li>
+    <li><strong>U.S. Energy Information Administration (EIA)</strong> <span class="dash">–</span> <em>Brent oil price</em> (through FRED, the US Federal Reserve’s data service)</li>
+    <li><strong>Asian Development Bank (ADB)</strong> <span class="dash">–</span> <em>economic growth</em> (before 2016)</li>
+  </ul>`;
 }
 
 const PAGES = { simulator: renderSimulator, history: renderHistory, sectors: renderSectors, accuracy: renderAccuracy, method: renderMethod };
