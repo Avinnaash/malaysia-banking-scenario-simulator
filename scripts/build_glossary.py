@@ -151,12 +151,12 @@ SECTIONS = [
          "distort the estimates.", "", []),
         ("Correlation and cause", "Two things can move together without either causing the other. Showing a cause takes evidence of how "
          "one leads to the other.", "Why the exchange-rate effect comes with a warning.", ["CORE"]),
-        ("Tested on the past", "Refitting a model as if at an earlier date, then comparing its forecast with what happened. Also called "
-         "backtesting.", "", ["FPP"]),
+        ("Backtesting", "Refitting a model as if at an earlier date, then comparing its forecast with what happened.",
+         "The section “Would It Have Predicted the Past?” on the Accuracy tab.", ["FPP"]),
         ("Typical error", "The usual size of a forecast’s miss, with big misses counting for more. The technical name is root mean "
-         "squared error.", "", ["FPP"]),
+         "squared error.", "Shown in Table 2 on the Accuracy tab, in percentage points.", ["FPP"]),
         ("Simple guess", "A basic forecast that any useful model should beat. The best known is that nothing changes from the latest value.",
-         "The comparison on the Accuracy tab.", ["FPP"]),
+         "The comparison in Table 2 on the Accuracy tab.", ["FPP"]),
     ]),
 ]
 

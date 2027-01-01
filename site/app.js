@@ -140,9 +140,9 @@ function recent(series, count = 20) {
 
 // ---------- pages
 
-function table(id, head, rows, textColumns = []) {
+function table(id, head, rows, textColumns = [], caption = "") {
   const cell = (v, i, tag) => `<${tag}${textColumns.includes(i) ? ' class="text"' : ""}${tag === "th" && i === 0 ? ' scope="row"' : ""}>${v}</${tag}>`;
-  $(id).innerHTML = `<thead><tr>${head.map((h, i) => `<th scope="col"${textColumns.includes(i) ? ' class="text"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${
+  $(id).innerHTML = `${caption ? `<caption>${caption}</caption>` : ""}<thead><tr>${head.map((h, i) => `<th scope="col"${textColumns.includes(i) ? ' class="text"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${
     rows.map((r) => `<tr>${r.map((v, i) => cell(v, i, i ? "td" : "th")).join("")}</tr>`).join("")}</tbody>`;
 }
 
@@ -243,7 +243,7 @@ function renderAccuracy() {
     const word = gap < 0 ? "more accurate than" : "less accurate than";
     return Math.abs(gap) <= 0.1 ? `Slightly ${word}` : word[0].toUpperCase() + word.slice(1);
   };
-  const missed = (error, simple) => `(typical miss ${error.toFixed(2)} points, against ${simple.toFixed(2)})`;
+  const missed = (error, simple) => `(typical error ${error.toFixed(2)} points, against ${simple.toFixed(2)})`;
   const t = M.backtest.one_year;
   const during = t.target.map((q, i) => (q >= COVID_PERIOD[0] && q <= COVID_PERIOD[1] ? i : -1)).filter((i) => i >= 0);
   const highest = (k) => fixed(Math.max(...during.map((i) => t[k][i])));
@@ -255,54 +255,58 @@ function renderAccuracy() {
   const yearly = (k, c) => { const x = { usd_myr: 100 * Math.log(1.1), oil: 100 * Math.log(1.1) }[k] || 1; return 100 / (1 + Math.exp(-(Math.log(p / (1 - p)) + (4 * c * x) / 100))) - 100 * p; };
   const show = (k, set) => { const s = set[k]; const ends = [yearly(k, s.low), yearly(k, s.high)]; return s.low === s.high ? "Not used" : `${signed(yearly(k, s.mean), 2)} <span>(${signed(ends[0], 2)} to ${signed(ends[1], 2)})</span>`; };
   $("accuracy").innerHTML = `
-  <p>Use the simulator to compare scenarios and see which way things move. Don’t use it to predict an exact figure.</p>
-  <h2>The short answer</h2>
+  <p>Don’t use the simulator to predict an exact figure.</p>
+  <h2>Key Findings</h2>
   <div class="scroll"><table id="t-summary" class="answers"></table></div>
-  <h2>Tested on the past</h2>
-  <p>At each quarter since the end of 2013, the models were refitted using only earlier data, then told what the economy did next. A useful model should beat a simple guess: that the bad loan ratio stays put, and that loans keep growing at their recent pace.</p>
-  <p>Bad loans are tested twice, once for each choice under “How bad loans react?” on the Simulator tab. The simulator starts on published IMF research. Loan growth uses the same model either way.</p>
+  <h2>Would It Have Predicted the Past?</h2>
+  <p>We replayed every quarter since the end of 2013, using only the data up to that point, to see how close the simulator would have come. To be useful, it should beat a simple guess: that bad loans stay the same and lending keeps growing at its recent pace.</p>
+  <p>We tested bad loans in two ways: using IMF research on other countries, which is the simulator’s normal setting, and using Malaysia’s own record since 2007. This choice doesn’t affect loan growth, so its results are the same for both.</p>
   <div class="scroll"><table id="t-scores" class="centred"></table></div>
   <p><strong>${n4.research > 1.05 * n4.simple ? "The default setting is the less accurate one for everyday forecasts of bad loans." : "The default setting holds up well for everyday forecasts of bad loans."}</strong> During COVID-19 it pointed to bad loans of up to ${highest("npl_research")}%, while the actual ratio went no higher than ${highest("npl_actual")}%, helped by repayment holidays. It is still the default because it is the more cautious choice for testing a severe recession. Malaysia’s own record since 2007 would suggest that recessions barely matter.</p>
   <p class="key"><span>Actual</span><span class="k-shock">Forecast made a year earlier</span><span class="k-base">Simple guess</span><span class="k-covid">COVID-19 period, left out of the scores</span></p>
-  <figure><figcaption>Bad loans, % of all loans: default setting, published IMF research</figcaption><div id="c-research" class="chart"></div></figure>
-  <figure><figcaption>Bad loans, % of all loans: Malaysia’s record since 2007</figcaption><div id="c-record" class="chart"></div></figure>
+  <figure><figcaption>Bad loans, % of all loans (Default setting, published IMF research)</figcaption><div id="c-research" class="chart"></div></figure>
+  <figure><figcaption>Bad loans, % of all loans (Malaysia’s record since 2007)</figcaption><div id="c-record" class="chart"></div></figure>
   <figure><figcaption>Loan growth on a year earlier, %</figcaption><div id="c-growth" class="chart"></div></figure>
-  <p class="note">Each chart has its own scale.</p>
-  <h2>Compared with Bank Negara Malaysia’s stress test</h2>
+  <h2>How Does It Compare With Bank Negara’s Stress Test?</h2>
   <p>Bank Negara publishes two severe scenarios running to the end of 2028. Both are under “Scenario Selection” on the Simulator tab. The effects on bad loans were not adjusted to match its results.</p>
   <figure><figcaption>Bad loans, % of all loans</figcaption><div id="c-bnm" class="chart"></div></figure>
   <div class="scroll"><table id="t-bnm" class="centred"></table></div>
   <p>${milder === "Milder" ? "The simulator is milder than Bank Negara, mainly because bad loans clear over time." : "The simulator lets bad loans clear over time."} If they never cleared, the figures would be ${fixed(a.end_no_clearing)}% and ${fixed(b.end_no_clearing)}%. Bank Negara publishes only each scenario’s worst points and covers risks left out here, so the two are only roughly comparable.</p>
-  <h2>What moves bad loans</h2>
+  <h2>What Makes Bad Loans Rise or Fall?</h2>
   <p>Malaysia’s own record shows almost no link between the economy and bad loans since 2007. Old bad loans were being cleared through the 2008–09 crisis, and repayment holidays covered COVID-19. Assuming the next recession will be as painless would be unwise, so the simulator starts from published IMF research on 26 advanced economies. You can switch to Malaysia’s record under “Change the assumptions”.</p>
   <div class="scroll"><table id="t-effects" class="centred"></table></div>
-  <p class="note">Change in the bad loan ratio, in points, if each lasts a year. Brackets show the middle 80% of plausible values. Research values: <a href="https://www.imf.org/external/pubs/ft/wp/2011/wp11161.pdf">Nkusu (2011), IMF Working Paper 11/161</a>, Table 2, converted at a bad loan ratio of 1.8%.</p>
-  <h2>Known limits</h2>
-  <ul>
-    <li>Bank capital has not been tested on the past.</li>
-    <li>The effect of the exchange rate on loan growth may partly reflect two long trends that happened together.</li>
-    <li>Losses on bonds and shares, bank failures and government support are not modelled.</li>
-    <li>Risk-weighted assets follow the “no shock” path, so slower lending gives banks no capital relief.</li>
-    <li>All shocks arrive at once and at full size. Real ones build up.</li>
+  <p class="note">Each figure shows how much bad loans would change, in percentage points, if the change on the left lasted a year. The brackets show the likely range: eight in ten of our estimates fall inside it. The IMF research numbers come from a 2011 study of 26 advanced economies (<a href="https://www.imf.org/external/pubs/ft/wp/2011/wp11161.pdf">Nkusu, 2011, Table 2</a>), scaled to Malaysia’s usual level of bad loans, about 1.8%.</p>
+  <h2>Limitations</h2>
+  <ul class="limits">
+    <li><strong>Bank capital has not been tested on the past.</strong> Only bad loans and loan growth have. The capital results depend on those two, plus assumptions about losses and profits that you can change on the Simulator tab.</li>
+    <li><strong>The past test is easier than real forecasting.</strong> The simulator was told what the economy did next. The test checks how well it links the economy to banks, not whether it can predict the economy.</li>
+    <li><strong>The default setting comes from other countries.</strong> The IMF study covers 26 advanced economies, and Malaysia was not one of them. Malaysian borrowers and banks may react more strongly or less strongly.</li>
+    <li><strong>Malaysia’s own record holds few crises.</strong> Since 2007 there have been two: 2008–09, when old bad loans were still being cleared, and COVID-19, when repayment holidays hid the strain. Neither shows clearly what a severe recession would do today.</li>
+    <li><strong>Severe shocks may do more damage than the simulator shows.</strong> Its effects are averages over mostly ordinary years. In a deep recession, job losses, falling prices and tighter lending can feed on each other.</li>
+    <li><strong>The exchange rate’s effect on loan growth is uncertain.</strong> The ringgit weakened over many of the years in which loan growth slowed. The two may simply have happened together, without one causing the other.</li>
+    <li><strong>Some gains, losses and rescues are left out.</strong> Gains and losses on bonds and shares, bank failures and government support, such as new repayment holidays, are not modelled.</li>
+    <li><strong>Slower lending never makes banks look safer.</strong> Risk-weighted assets follow the “no shock” path, so banks get no capital relief from lending less. In a real recession, loans can also become riskier, which would lower the capital ratio further.</li>
+    <li><strong>All shocks arrive at once and at full size.</strong> Real ones usually build up over several quarters and may not come together, so the timing of the results is only a rough guide.</li>
+    <li><strong>Results are for the whole banking system.</strong> They are national averages. A single bank could do much better or worse, depending on who it lends to.</li>
   </ul>`;
-  table("t-summary", ["What was checked", "How it did"], [
+  table("t-summary", ["What We Tested?", "What We Found?"], [
     ["Bad loans, 1 year ahead: default setting", `<b>${against(n4.research, n4.simple)}</b> assuming no change ${missed(n4.research, n4.simple)}`],
     ["Bad loans, 1 year ahead: Malaysia’s record", `<b>${against(n4.model, n4.simple)}</b> assuming no change ${missed(n4.model, n4.simple)}`],
     ["Loan growth, 1 year ahead", `<b>${against(l4.model, l4.simple)}</b> a simple guess ${missed(l4.model, l4.simple)}`],
     ["Severe recessions, compared with Bank Negara", `<b>${milder}</b> (bad loans of ${fixed(a.end)}% against ${fixed(a.bnm)}%, and ${fixed(b.end)}% against ${fixed(b.bnm)}%)`],
     ["Bank capital", "<b>Not tested</b> on the past"],
-  ], [1]);
+  ], [1], "Table 1: Summary of the findings");
   const ahead = (h) => `${h === 1 ? "1 quarter" : `${h / 4} year${h > 4 ? "s" : ""}`} ahead`;
   // Everything within 5% of the smallest error counts as equally close.
   const closest = (options) => { const best = Math.min(...options.map(([, e]) => e)); return options.filter(([, e]) => e <= 1.05 * best).map(([n]) => n).join(" and "); };
-  table("t-scores", ["Typical miss, points", "Default setting", "Malaysia’s record", "Simple guess", "Closest"], ["npl", "loans"].flatMap((v) => [1, 4, 8].map((h) => {
+  table("t-scores", ["Typical Error (Percentage Points)", "Default setting", "Malaysia’s record", "Simple guess", "Closest"], ["npl", "loans"].flatMap((v) => [1, 4, 8].map((h) => {
     const s = score(v, h);
     return [`${v === "npl" ? "Bad loans" : "Total loan growth"}, ${ahead(h)}`, (s.research ?? s.model).toFixed(2), s.model.toFixed(2), s.simple.toFixed(2),
       closest(v === "npl" ? [["Default setting", s.research], ["Malaysia’s record", s.model], ["Simple guess", s.simple]] : [["Simulator", s.model], ["Simple guess", s.simple]])];
-  })));
+  })), [], "Table 2: How far forecasts were from what happened (smaller is better)");
   table("t-bnm", ["Bad loans, % of all loans", "Bank Negara, end of 2028", "Simulator, after three years", "Simulator, peak"],
-    [["AS1, sharp recession", a.bnm.toFixed(1), a.end.toFixed(1), a.peak.toFixed(1)], ["AS2, long recession", b.bnm.toFixed(1), b.end.toFixed(1), b.peak.toFixed(1)]]);
-  table("t-effects", ["", "Default setting", "Malaysia’s record"], effects.map(([k, size]) => [`${CONTROLS[k].label}, ${size} higher`, show(k, M.npl.research.summary), show(k, M.npl.history.summary)]));
+    [["AS1, sharp recession", a.bnm.toFixed(1), a.end.toFixed(1), a.peak.toFixed(1)], ["AS2, long recession", b.bnm.toFixed(1), b.end.toFixed(1), b.peak.toFixed(1)]], [], "Table 3: Bad loans in Bank Negara’s two severe scenarios");
+  table("t-effects", ["", "Default setting", "Malaysia’s record"], effects.map(([k, size]) => [`${CONTROLS[k].label}, ${size} higher`, show(k, M.npl.research.summary), show(k, M.npl.history.summary)]), [], "Table 4: How bad loans change when the economy changes");
   const x = t.target.map(pretty);
   const pastTest = (id, model, simple, actual, d) => Plotly.react(id, [
     { x, y: t[simple], name: "Simple guess", mode: "lines", line: line(css("--base"), { dash: "dot" }), hovertemplate: `%{y:.${d}f}%` },
