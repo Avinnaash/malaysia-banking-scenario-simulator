@@ -634,16 +634,16 @@ function renderAccuracy() {
   <p class="note">Each figure shows how much bad loans would change, in percentage points, if the change on the left lasted a year. The brackets show the likely range: eight in ten of our estimates fall inside it. The IMF research numbers come from a 2011 study of 26 advanced economies (<a href="https://www.imf.org/external/pubs/ft/wp/2011/wp11161.pdf">Nkusu, 2011, Table 2</a>), scaled to Malaysia’s usual level of bad loans, about 1.8%.</p>
   <h2>Limitations</h2>
   <ul class="limits">
-    <li><strong>Bank capital has not been tested on the past.</strong> Only bad loans and loan growth have. The capital results depend on those two, plus assumptions about losses and profits that you can change on the Simulator tab.</li>
-    <li><strong>The past test is easier than real forecasting.</strong> The simulator was told what the economy did next. The test checks how well it links the economy to banks, not whether it can predict the economy.</li>
-    <li><strong>The default setting comes from other countries.</strong> The IMF study covers 26 advanced economies, and Malaysia was not one of them. Malaysian borrowers and banks may react more strongly or less strongly.</li>
-    <li><strong>Malaysia’s own record holds few crises.</strong> Since 2007 there have been two: 2008–09, when old bad loans were still being cleared, and COVID-19, when repayment holidays hid the strain. Neither shows clearly what a severe recession would do today.</li>
-    <li><strong>Severe shocks may do more damage than the simulator shows.</strong> Its effects are averages over mostly ordinary years. In a deep recession, job losses, falling prices and tighter lending can feed on each other.</li>
-    <li><strong>The exchange rate’s effect on loan growth is uncertain.</strong> The ringgit weakened over many of the years in which loan growth slowed. The two may simply have happened together, without one causing the other.</li>
-    <li><strong>Some gains, losses and rescues are left out.</strong> Gains and losses on bonds and shares, bank failures and government support, such as new repayment holidays, are not modelled.</li>
-    <li><strong>Slower lending never makes banks look safer.</strong> Risk-weighted assets follow the “no shock” path, so banks get no capital relief from lending less. In a real recession, loans can also become riskier, which would lower the capital ratio further.</li>
-    <li><strong>All shocks arrive at once and at full size.</strong> Real ones usually build up over several quarters and may not come together, so the timing of the results is only a rough guide.</li>
-    <li><strong>Results are for the whole banking system.</strong> They are national averages. A single bank could do much better or worse, depending on who it lends to.</li>
+    <li>Bank capital has not been tested on the past; only bad loans and loan growth have.</li>
+    <li>The past test is easier than real forecasting, because the simulator was told what the economy did next.</li>
+    <li>The default setting is based on 26 advanced economies, not including Malaysia, so bad loans here may react more or less strongly.</li>
+    <li>Malaysia’s own record since 2007 holds only two crises, and neither clearly shows what a severe recession would do today.</li>
+    <li>A severe recession may do more damage than the simulator shows, because its effects are averages over mostly ordinary years.</li>
+    <li>The exchange rate may not be what slowed loan growth, as the ringgit weakened over many of the same years.</li>
+    <li>Gains and losses on bonds and shares, bank failures and government support are not included.</li>
+    <li>Risk-weighted assets follow the “no shock” path, so the capital ratio does not reflect slower lending or loans becoming riskier.</li>
+    <li>All shocks arrive at once and at full size, while real ones usually build up over several quarters.</li>
+    <li>Results are averages for the whole banking system, so a single bank could do much better or worse.</li>
   </ul>`;
   table("t-summary", ["What We Tested?", "What We Found?"], [
     ["Bad loans, 1 year ahead: default setting", `<b>${against(n4.research, n4.simple)}</b> assuming no change ${missed(n4.research, n4.simple)}`],
@@ -867,4 +867,4 @@ try {
 </script>
 </body>
 </html>
-<!-- fcba7a8860b60b370ffff5328f24f238a8bddbd48062a6f7fbc50bb2ba70405f -->
+<!-- 5169c24c5edcf36d7959aafff51ab489390936d857ab0c66138f404d50494c78 -->
