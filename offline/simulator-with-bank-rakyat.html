@@ -691,7 +691,7 @@ function renderMethod() {
     <li><strong>Capital</strong> <span class="dash">–</span> Those losses come off bank capital, which otherwise grows at its average pace over the last five years (RM${M.start.capital_added_q_bn.toFixed(1)} billion a quarter). The ${MINIMUM}% line is the 8% minimum plus the 2.5% conservation buffer.</li>
   </ol>
   <h2>How the effects were estimated?</h2>
-  <p>The Malaysian effects come from Bayesian regressions in PyMC, fitted to ${u.npl} quarters for bad loans and ${u.loans} for loan growth. They start from the research values, or from small effects where no research was available, and let the data revise them. Errors follow a Student-t distribution so odd quarters count for less. Ordinary regressions in statsmodels are run alongside as a check. The ranges come from ${M.npl.research.draws.length} draws of the estimates.</p>
+  <p>We estimated these effects from ${u.npl} quarters of Malaysian data for bad loans and ${u.loans} for loan growth, using Bayesian regression in PyMC. It starts from published research and adjusts to fit Malaysia’s data, giving unusual quarters less weight. A standard regression in statsmodels serves as a check, and the shaded ranges come from ${M.npl.research.draws.length} versions of the estimates.</p>
   <h2>Data</h2>
   <ul class="sources">
     <li><strong>Department of Statistics Malaysia (DOSM)</strong> <span class="dash">–</span> <em>economic growth, inflation, unemployment</em></li>
@@ -866,4 +866,4 @@ try {
 </script>
 </body>
 </html>
-<!-- fd17426071e26da8ebf5663e1736d551d9a662982d91def51126fdf112dc6041 -->
+<!-- b47e0316b9a3c9816c8882bb60b7470ad3126cbf5f6a3a4118d2e5e355135d49 -->
