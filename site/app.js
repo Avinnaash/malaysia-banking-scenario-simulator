@@ -181,21 +181,23 @@ function renderSimulator() {
   table("t-results", RESULT_HEAD, resultRows(r, start, { ratio: "Bad loans, % of all loans", bad: "Bad loans", growth: "Loan growth on a year earlier" }));
 }
 
+// Named as on the Simulator tab, with the unit.
 const SERIES = [
-  ["gdp_yoy_pct", "Economic growth on a year earlier, %", 1], ["unemployment_pct", "Unemployment, %", 1], ["cpi_yoy_pct", "Inflation, %", 1],
-  ["opr_eoq_pct", "Overnight Policy Rate, %", 2], ["usd_myr_avg", "Ringgit per US dollar", 2], ["brent_usd_bbl", "Brent oil, US$ a barrel", 0],
+  ["gdp_yoy_pct", "Economic Growth (% on a year earlier)", 1], ["unemployment_pct", "Unemployment (%)", 1], ["cpi_yoy_pct", "Inflation (% on a year earlier)", 1],
+  ["opr_eoq_pct", "Overnight Policy Rate (%)", 2], ["usd_myr_avg", "Exchange rate (RM per US$)", 2], ["brent_usd_bbl", "Brent Oil Price (US$ per barrel)", 0],
   ["npl_pct", "Bad loans, % of all loans", 2], ["loan_growth_yoy_pct", "Loan growth on a year earlier, %", 1], ["car_pct", "Bank capital, % of risk-weighted assets", 1],
 ];
 function renderHistory() {
   $("history").innerHTML = SERIES.map(([k, name]) => `<figure><figcaption>${name}</figcaption><div class="chart" id="h-${k}"></div></figure>`).join("");
   const x = H.quarters.map(pretty);
-  const band = (a, b) => ({ type: "rect", xref: "x", yref: "paper", x0: a, x1: b, y0: 0, y1: 1, fillcolor: css("--shade"), line: { width: 0 }, layer: "below" });
+  // From the start of the first quarter to the end of the last.
+  const period = (from, to, colour) => ({ type: "rect", xref: "x", yref: "paper", x0: x.indexOf(from) - 0.5, x1: x.indexOf(to) + 0.5, y0: 0, y1: 1, fillcolor: css(colour), line: { width: 0 }, layer: "below" });
   for (const [k, name, d] of SERIES) {
     const y = H.series[k];
     let end = y.length - 1;
     while (y[end] == null) end--;
     Plotly.react(`h-${k}`, [{ x, y, name: "", mode: "lines", line: line(css("--past"), { width: 2 }), hovertemplate: `%{y:.${d}f}<extra></extra>` }],
-      layout({ margin: { l: 38, r: 46, t: 8, b: 26 }, shapes: [band("2008 Q4", "2009 Q3"), band("2020 Q2", "2021 Q4")],
+      layout({ margin: { l: 38, r: 46, t: 8, b: 26 }, shapes: [period("2008 Q4", "2009 Q3", "--gfc"), period("2020 Q2", "2021 Q4", "--covid")],
         xaxis: yearTicks(H.quarters, 5),
         annotations: [{ x: x[end], y: y[end], text: `<b>${fixed(y[end], d)}</b>`, xanchor: "left", xshift: 5, showarrow: false, font: { size: 13 } }] }), CONFIG);
   }
