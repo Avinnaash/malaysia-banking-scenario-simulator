@@ -162,23 +162,35 @@ def fit_plain(frame):
 # ---------------------------------------------------------------- backtest
 
 def backtest(main, frames, z, growth, x, prior):
-    """Refit at each past quarter, then forecast given what the economy went on to do."""
+    """Refit at each past quarter, then forecast given what the economy went on to do.
+
+    Bad loans are forecast twice: with effects estimated from Malaysia's record ("model"), and with
+    the published effects that the simulator uses by default ("research"). For the second, only the
+    clearing pace, seasonal effect and trend are fitted to Malaysian data.
+    """
+    published = pd.Series({c: 0.0 for c in DRIVERS} | {k: m for k, (m, _) in research().items()})
     last = main["npl_pct"].last_valid_index()
     rows = []
     for origin in pd.period_range("2013Q4", last - 1, freq="Q"):
         beta = {}
         for name, frame in frames.items():
             past = frame.loc[:origin].dropna()
-            beta[name] = fit_quick(past[~covid(past.index)], prior[name])
-        level, recent = z[origin], list(growth.loc[origin - 7:origin])
+            past = past[~covid(past.index)]
+            beta[name] = fit_quick(past, prior[name])
+            if name == "npl":
+                rest = past.drop(columns=DRIVERS).assign(y=past["y"] - past[DRIVERS] @ published[DRIVERS])
+                beta["research"] = pd.concat([published, fit_quick(rest, prior["npl"])])
+        level = {"npl": z[origin], "research": z[origin]}
+        recent = list(growth.loc[origin - 7:origin])
         average, total = float(np.mean(recent)), 0.0
         for h in range(1, 9):
             t = origin + h
             if t > last:
                 break
             fourth = float(t.quarter == 4)
-            b = beta["npl"]
-            level += (x.loc[t] * b[DRIVERS]).sum() + b["own"] * (level + 400) + b["q4"] * fourth + b["const"]
+            for name in level:
+                b = beta[name]
+                level[name] += (x.loc[t] * b[DRIVERS]).sum() + b["own"] * (level[name] + 400) + b["q4"] * fourth + b["const"]
             b, trend = beta["loans"], float(np.mean(recent[-8:]))
             step = trend + (x.loc[t] * b[DRIVERS]).sum() + b["own"] * (recent[-1] - trend) + b["q4"] * fourth + b["const"]
             recent.append(step)
@@ -186,7 +198,8 @@ def backtest(main, frames, z, growth, x, prior):
             if h in (1, 4, 8):
                 actual = growth.loc[origin + 1:t].sum()
                 rows.append({"origin": str(origin), "target": str(t), "h": h,
-                             "npl_model": 100 / (1 + np.exp(-level / 100)), "npl_simple": main["npl_pct"][origin],
+                             "npl_model": 100 / (1 + np.exp(-level["npl"] / 100)),
+                             "npl_research": 100 / (1 + np.exp(-level["research"] / 100)), "npl_simple": main["npl_pct"][origin],
                              "npl_actual": main["npl_pct"][t], "loans_model": 100 * np.expm1(total / 100),
                              "loans_simple": 100 * np.expm1(h * average / 100),
                              "loans_actual": 100 * np.expm1(actual / 100)})
@@ -197,7 +210,7 @@ def backtest(main, frames, z, growth, x, prior):
         for h in (1, 4, 8):
             part = table[(table["h"] == h) & outside]
             rmse = {k: float(np.sqrt(((part[f"{name}_{k}"] - part[f"{name}_actual"]) ** 2).mean()))
-                    for k in ("model", "simple")}
+                    for k in ("model", "simple", *(["research"] if name == "npl" else []))}
             score.append({"variable": name, "quarters_ahead": h, "forecasts": len(part), **rmse})
     return table, score
 
@@ -365,9 +378,10 @@ def check_against_published(new, old):
     moved = [f"{k}: was {before[k]:.2f} points, now {after[k]:.2f}" for k in limits
              if abs(after[k] - before[k]) > limits[k]]
     for a, b in zip(old["backtest"]["scores"], new["backtest"]["scores"]):
-        if b["model"] > 1.25 * a["model"]:
-            moved.append(f"{b['variable']} forecast error {b['quarters_ahead']} quarters ahead: "
-                         f"was {a['model']:.2f}, now {b['model']:.2f}")
+        for k in ("model", "research"):
+            if k in a and b[k] > 1.25 * a[k]:
+                moved.append(f"{b['variable']} forecast error {b['quarters_ahead']} quarters ahead ({k}): "
+                             f"was {a[k]:.2f}, now {b[k]:.2f}")
     if moved:
         raise NeedsReview("the worked example or accuracy changed sharply. " + "; ".join(moved))
 

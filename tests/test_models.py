@@ -56,6 +56,16 @@ def test_a_sharp_change_is_held_for_review(models):
         b.check_against_published(worse, models)
 
 
+def test_both_settings_for_bad_loans_are_tested_on_the_past(models):
+    test = models["backtest"]
+    assert all("research" in s for s in test["scores"] if s["variable"] == "npl")
+    assert len(test["one_year"]["npl_research"]) == len(test["one_year"]["target"])
+    worse = copy.deepcopy(models)
+    worse["backtest"]["scores"][0]["research"] *= 2
+    with pytest.raises(b.NeedsReview, match="research"):
+        b.check_against_published(worse, models)
+
+
 def test_quick_fit_recovers_known_effects():
     import pandas as pd
     rng = np.random.default_rng(1)

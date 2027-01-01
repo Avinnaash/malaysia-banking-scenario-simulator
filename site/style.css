@@ -1,7 +1,7 @@
 @font-face{font-family:"Bricolage Grotesque";src:url(fonts/bricolage-grotesque-latin-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:swap}
 @font-face{font-family:"Public Sans";src:url(fonts/public-sans-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{color-scheme:light dark;--page:#fff;--panel:#eef3f3;--ink:#14272b;--soft:#4d6166;--line:#cfdadb;--pine:#0b4a4f;--on-pine:#fff;--past:#14272b;--base:#7b8f93;--shock:#c2184b;--band:rgba(194,24,75,.13);--gfc:rgba(217,115,13,.38);--covid:rgba(42,120,214,.28);--bar:#0f6e73}
-@media (prefers-color-scheme:dark){:root{--page:#0f1c1f;--panel:#172a2e;--ink:#e8f0f0;--soft:#a3b6b9;--line:#2d4449;--pine:#0b3a3f;--on-pine:#eef6f6;--past:#e8f0f0;--base:#80979b;--shock:#ff6b93;--band:rgba(255,107,147,.18);--gfc:rgba(217,115,13,.5);--covid:rgba(57,135,229,.42);--bar:#4f9aa0}}
+:root{color-scheme:light dark;--page:#fff;--panel:#eef3f3;--ink:#14272b;--soft:#4d6166;--line:#cfdadb;--pine:#0b4a4f;--on-pine:#fff;--past:#14272b;--base:#7b8f93;--shock:#c2184b;--band:rgba(194,24,75,.13);--gfc:rgba(217,115,13,.38);--covid:rgba(42,120,214,.28);--peak:#e9a3ba;--bar:#0f6e73}
+@media (prefers-color-scheme:dark){:root{--page:#0f1c1f;--panel:#172a2e;--ink:#e8f0f0;--soft:#a3b6b9;--line:#2d4449;--pine:#0b3a3f;--on-pine:#eef6f6;--past:#e8f0f0;--base:#80979b;--shock:#ff6b93;--band:rgba(255,107,147,.18);--gfc:rgba(217,115,13,.5);--covid:rgba(57,135,229,.42);--peak:#a8506a;--bar:#4f9aa0}}
 *{box-sizing:border-box}
 html{scroll-padding-top:1rem}
 body{margin:0;background:var(--page);color:var(--ink);font:400 1rem/1.55 "Public Sans",system-ui,sans-serif}
@@ -66,6 +66,7 @@ thead th{font-weight:600;border-bottom:2px solid var(--ink)}
 tbody th{font-weight:400}
 table.centred th:not(:first-child),table.centred td:not(:first-child){text-align:center;vertical-align:middle;padding-left:.4rem;padding-right:.4rem}
 table.centred tbody th{vertical-align:middle}
+table.answers td.text,table.answers th.text{width:62%}
 td.text,th.text{text-align:left;padding-left:1.2rem}
 td b{font-weight:650}
 .pairs{display:grid;grid-template-columns:1fr auto;gap:.35rem 1rem;margin:0 0 .6rem}.pairs dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}

@@ -181,6 +181,10 @@ function renderSimulator() {
   table("t-results", RESULT_HEAD, resultRows(r, start, { ratio: "Bad loans, % of all loans", bad: "Bad loans", growth: "Loan growth on a year earlier" }));
 }
 
+const CRISIS_PERIOD = ["2008Q4", "2009Q3"], COVID_PERIOD = ["2020Q2", "2021Q4"];
+// Shading from the start of the first quarter to the end of the last. x: the chart's quarters, as shown.
+const period = (x, from, to, colour) => ({ type: "rect", xref: "x", yref: "paper", x0: x.indexOf(pretty(from)) - 0.5, x1: x.indexOf(pretty(to)) + 0.5, y0: 0, y1: 1, fillcolor: css(colour), line: { width: 0 }, layer: "below" });
+
 // Named as on the Simulator tab, with the unit.
 const SERIES = [
   ["gdp_yoy_pct", "Economic Growth (% on a year earlier)", 1], ["unemployment_pct", "Unemployment (%)", 1], ["cpi_yoy_pct", "Inflation (% on a year earlier)", 1],
@@ -190,14 +194,12 @@ const SERIES = [
 function renderHistory() {
   $("history").innerHTML = SERIES.map(([k, name]) => `<figure><figcaption>${name}</figcaption><div class="chart" id="h-${k}"></div></figure>`).join("");
   const x = H.quarters.map(pretty);
-  // From the start of the first quarter to the end of the last.
-  const period = (from, to, colour) => ({ type: "rect", xref: "x", yref: "paper", x0: x.indexOf(from) - 0.5, x1: x.indexOf(to) + 0.5, y0: 0, y1: 1, fillcolor: css(colour), line: { width: 0 }, layer: "below" });
   for (const [k, name, d] of SERIES) {
     const y = H.series[k];
     let end = y.length - 1;
     while (y[end] == null) end--;
     Plotly.react(`h-${k}`, [{ x, y, name: "", mode: "lines", line: line(css("--past"), { width: 2 }), hovertemplate: `%{y:.${d}f}<extra></extra>` }],
-      layout({ margin: { l: 38, r: 46, t: 8, b: 26 }, shapes: [period("2008 Q4", "2009 Q3", "--gfc"), period("2020 Q2", "2021 Q4", "--covid")],
+      layout({ margin: { l: 38, r: 46, t: 8, b: 26 }, shapes: [period(x, ...CRISIS_PERIOD, "--gfc"), period(x, ...COVID_PERIOD, "--covid")],
         xaxis: yearTicks(H.quarters, 5),
         annotations: [{ x: x[end], y: y[end], text: `<b>${fixed(y[end], d)}</b>`, xanchor: "left", xshift: 5, showarrow: false, font: { size: 13 } }] }), CONFIG);
   }
@@ -235,47 +237,86 @@ function renderSectors() {
 function renderAccuracy() {
   const score = (v, h) => M.backtest.scores.find((s) => s.variable === v && s.quarters_ahead === h);
   const n4 = score("npl", 4), l4 = score("loans", 4);
-  const verdict = (s) => (s.model < 0.95 * s.simple ? "Better than the simple guess" : s.model > 1.05 * s.simple ? "Worse than the simple guess" : "About the same");
+  const against = (error, simple) => {
+    const gap = error / simple - 1;
+    if (Math.abs(gap) <= 0.05) return "About as accurate as";
+    const word = gap < 0 ? "more accurate than" : "less accurate than";
+    return Math.abs(gap) <= 0.1 ? `Slightly ${word}` : word[0].toUpperCase() + word.slice(1);
+  };
+  const missed = (error, simple) => `(typical miss ${error.toFixed(2)} points, against ${simple.toFixed(2)})`;
+  const t = M.backtest.one_year;
+  const during = t.target.map((q, i) => (q >= COVID_PERIOD[0] && q <= COVID_PERIOD[1] ? i : -1)).filter((i) => i >= 0);
+  const highest = (k) => fixed(Math.max(...during.map((i) => t[k][i])));
   const [a, b] = M.bnm;
-  const effects = [["gdp", "Growth 1 point higher"], ["unemployment", "Unemployment 1 point higher"], ["opr", "OPR 1 point higher"], ["cpi", "Inflation 1 point higher"], ["usd_myr", "Dollar 10% dearer"], ["oil", "Oil 10% dearer"]];
+  const milder = [a, b].every((s) => s.end < s.bnm) ? "Milder" : [a, b].every((s) => s.end > s.bnm) ? "Harsher" : "Mixed";
+  const effects = [["gdp", "1 point"], ["unemployment", "1 point"], ["opr", "1 point"], ["cpi", "1 point"], ["usd_myr", "10%"], ["oil", "10%"]];
   // Effect over a year on the bad loan ratio, in points, from today's ratio.
   const p = M.start.npl_pct / 100;
   const yearly = (k, c) => { const x = { usd_myr: 100 * Math.log(1.1), oil: 100 * Math.log(1.1) }[k] || 1; return 100 / (1 + Math.exp(-(Math.log(p / (1 - p)) + (4 * c * x) / 100))) - 100 * p; };
   const show = (k, set) => { const s = set[k]; const ends = [yearly(k, s.low), yearly(k, s.high)]; return s.low === s.high ? "Not used" : `${signed(yearly(k, s.mean), 2)} <span>(${signed(ends[0], 2)} to ${signed(ends[1], 2)})</span>`; };
   $("accuracy").innerHTML = `
   <p>Use the simulator to compare scenarios and see which way things move. Don’t use it to predict an exact figure.</p>
+  <h2>The short answer</h2>
+  <div class="scroll"><table id="t-summary" class="answers"></table></div>
   <h2>Tested on the past</h2>
   <p>At each quarter since the end of 2013, the models were refitted using only earlier data, then told what the economy did next. A useful model should beat a simple guess: that the bad loan ratio stays put, and that loans keep growing at their recent pace.</p>
-  <div class="scroll"><table id="t-scores"></table></div>
-  <p>${n4.model > 0.95 * n4.simple ? "<strong>For bad loans, the model does no better than assuming no change a year ahead.</strong> That is why the “no shock” line simply holds the ratio at its latest value." : "For bad loans, the model beats the simple guess a year ahead."} ${l4.model < 0.95 * l4.simple ? "For loan growth, it does somewhat better than the simple guess." : "For loan growth, it does no better than the simple guess."} Forecasts for 2020 Q2 to 2021 Q4 are left out, when repayment holidays helped keep bad loans down.</p>
-  <figure><figcaption>Bad loan ratio: forecast made a year earlier, against what happened, %</figcaption><div id="c-backtest" class="chart"></div></figure>
+  <p>Bad loans are tested twice, once for each choice under “How bad loans react?” on the Simulator tab. The simulator starts on published IMF research. Loan growth uses the same model either way.</p>
+  <div class="scroll"><table id="t-scores" class="centred"></table></div>
+  <p><strong>${n4.research > 1.05 * n4.simple ? "The default setting is the less accurate one for everyday forecasts of bad loans." : "The default setting holds up well for everyday forecasts of bad loans."}</strong> During COVID-19 it pointed to bad loans of up to ${highest("npl_research")}%, while the actual ratio went no higher than ${highest("npl_actual")}%, helped by repayment holidays. It is still the default because it is the more cautious choice for testing a severe recession. Malaysia’s own record since 2007 would suggest that recessions barely matter.</p>
+  <p class="key"><span>Actual</span><span class="k-shock">Forecast made a year earlier</span><span class="k-base">Simple guess</span><span class="k-covid">COVID-19 period, left out of the scores</span></p>
+  <figure><figcaption>Bad loans, % of all loans: default setting, published IMF research</figcaption><div id="c-research" class="chart"></div></figure>
+  <figure><figcaption>Bad loans, % of all loans: Malaysia’s record since 2007</figcaption><div id="c-record" class="chart"></div></figure>
+  <figure><figcaption>Loan growth on a year earlier, %</figcaption><div id="c-growth" class="chart"></div></figure>
+  <p class="note">Each chart has its own scale.</p>
   <h2>Compared with Bank Negara Malaysia’s stress test</h2>
-  <p>Bank Negara publishes two severe scenarios running to the end of 2028. Both can be loaded in the simulator. The effects on bad loans were not adjusted to match its results.</p>
-  <div class="scroll"><table id="t-bnm"></table></div>
-  <p>The simulator is milder than Bank Negara, mainly because bad loans clear over time. If they never cleared, the figures would be ${fixed(a.end_no_clearing)}% and ${fixed(b.end_no_clearing)}%. Bank Negara publishes only each scenario’s worst points and covers risks left out here, so the two are only roughly comparable.</p>
+  <p>Bank Negara publishes two severe scenarios running to the end of 2028. Both are under “Scenario Selection” on the Simulator tab. The effects on bad loans were not adjusted to match its results.</p>
+  <figure><figcaption>Bad loans, % of all loans</figcaption><div id="c-bnm" class="chart"></div></figure>
+  <div class="scroll"><table id="t-bnm" class="centred"></table></div>
+  <p>${milder === "Milder" ? "The simulator is milder than Bank Negara, mainly because bad loans clear over time." : "The simulator lets bad loans clear over time."} If they never cleared, the figures would be ${fixed(a.end_no_clearing)}% and ${fixed(b.end_no_clearing)}%. Bank Negara publishes only each scenario’s worst points and covers risks left out here, so the two are only roughly comparable.</p>
   <h2>What moves bad loans</h2>
   <p>Malaysia’s own record shows almost no link between the economy and bad loans since 2007. Old bad loans were being cleared through the 2008–09 crisis, and repayment holidays covered COVID-19. Assuming the next recession will be as painless would be unwise, so the simulator starts from published IMF research on 26 advanced economies. You can switch to Malaysia’s record under “Change the assumptions”.</p>
-  <div class="scroll"><table id="t-effects"></table></div>
+  <div class="scroll"><table id="t-effects" class="centred"></table></div>
   <p class="note">Change in the bad loan ratio, in points, if each lasts a year. Brackets show the middle 80% of plausible values. Research values: <a href="https://www.imf.org/external/pubs/ft/wp/2011/wp11161.pdf">Nkusu (2011), IMF Working Paper 11/161</a>, Table 2, converted at a bad loan ratio of 1.8%.</p>
   <h2>Known limits</h2>
   <ul>
+    <li>Bank capital has not been tested on the past.</li>
     <li>The effect of the exchange rate on loan growth may partly reflect two long trends that happened together.</li>
     <li>Losses on bonds and shares, bank failures and government support are not modelled.</li>
     <li>Risk-weighted assets follow the “no shock” path, so slower lending gives banks no capital relief.</li>
     <li>All shocks arrive at once and at full size. Real ones build up.</li>
   </ul>`;
-  const rows = ["npl", "loans"].flatMap((v) => [1, 4, 8].map((h) => { const s = score(v, h); return [`${v === "npl" ? "Bad loan ratio" : "Total loan growth"}, ${h === 1 ? "1 quarter" : `${h / 4} year${h > 4 ? "s" : ""}`} ahead`, s.model.toFixed(2), s.simple.toFixed(2), verdict(s)]; }));
-  table("t-scores", ["Typical error, points", "This model", "Simple guess", "Result"], rows, [3]);
+  table("t-summary", ["What was checked", "How it did"], [
+    ["Bad loans, 1 year ahead: default setting", `<b>${against(n4.research, n4.simple)}</b> assuming no change ${missed(n4.research, n4.simple)}`],
+    ["Bad loans, 1 year ahead: Malaysia’s record", `<b>${against(n4.model, n4.simple)}</b> assuming no change ${missed(n4.model, n4.simple)}`],
+    ["Loan growth, 1 year ahead", `<b>${against(l4.model, l4.simple)}</b> a simple guess ${missed(l4.model, l4.simple)}`],
+    ["Severe recessions, compared with Bank Negara", `<b>${milder}</b> (bad loans of ${fixed(a.end)}% against ${fixed(a.bnm)}%, and ${fixed(b.end)}% against ${fixed(b.bnm)}%)`],
+    ["Bank capital", "<b>Not tested</b> on the past"],
+  ], [1]);
+  const ahead = (h) => `${h === 1 ? "1 quarter" : `${h / 4} year${h > 4 ? "s" : ""}`} ahead`;
+  // Everything within 5% of the smallest error counts as equally close.
+  const closest = (options) => { const best = Math.min(...options.map(([, e]) => e)); return options.filter(([, e]) => e <= 1.05 * best).map(([n]) => n).join(" and "); };
+  table("t-scores", ["Typical miss, points", "Default setting", "Malaysia’s record", "Simple guess", "Closest"], ["npl", "loans"].flatMap((v) => [1, 4, 8].map((h) => {
+    const s = score(v, h);
+    return [`${v === "npl" ? "Bad loans" : "Total loan growth"}, ${ahead(h)}`, (s.research ?? s.model).toFixed(2), s.model.toFixed(2), s.simple.toFixed(2),
+      closest(v === "npl" ? [["Default setting", s.research], ["Malaysia’s record", s.model], ["Simple guess", s.simple]] : [["Simulator", s.model], ["Simple guess", s.simple]])];
+  })));
   table("t-bnm", ["Bad loans, % of all loans", "Bank Negara, end of 2028", "Simulator, after three years", "Simulator, peak"],
     [["AS1, sharp recession", a.bnm.toFixed(1), a.end.toFixed(1), a.peak.toFixed(1)], ["AS2, long recession", b.bnm.toFixed(1), b.end.toFixed(1), b.peak.toFixed(1)]]);
-  table("t-effects", ["", "Research (default)", "Malaysia since 2007"], effects.map(([k, name]) => [name, show(k, M.npl.research.summary), show(k, M.npl.history.summary)]));
-  const t = M.backtest.one_year;
+  table("t-effects", ["", "Default setting", "Malaysia’s record"], effects.map(([k, size]) => [`${CONTROLS[k].label}, ${size} higher`, show(k, M.npl.research.summary), show(k, M.npl.history.summary)]));
   const x = t.target.map(pretty);
-  const ticks = yearTicks(t.target, 2);
-  Plotly.react("c-backtest", [
-    { x, y: t.npl_model, name: "Forecast", mode: "lines", line: line(css("--shock")), hovertemplate: "%{y:.2f}%" },
-    { x, y: t.npl_actual, name: "Actual", mode: "lines", line: line(css("--past")), hovertemplate: "%{y:.2f}%" },
-  ], layout({ xaxis: ticks, margin: { l: 38, r: 14, t: 34, b: 28 }, showlegend: true, legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom" } }), CONFIG);
+  const pastTest = (id, model, simple, actual, d) => Plotly.react(id, [
+    { x, y: t[simple], name: "Simple guess", mode: "lines", line: line(css("--base"), { dash: "dot" }), hovertemplate: `%{y:.${d}f}%` },
+    { x, y: t[model], name: "Forecast", mode: "lines", line: line(css("--shock")), hovertemplate: `%{y:.${d}f}%` },
+    { x, y: t[actual], name: "Actual", mode: "lines", line: line(css("--past")), hovertemplate: `%{y:.${d}f}%` },
+  ], layout({ xaxis: yearTicks(t.target, 2), margin: { l: 38, r: 14, t: 8, b: 28 }, shapes: [period(x, ...COVID_PERIOD, "--covid")] }), CONFIG);
+  pastTest("c-research", "npl_research", "npl_simple", "npl_actual", 2);
+  pastTest("c-record", "npl_model", "npl_simple", "npl_actual", 2);
+  pastTest("c-growth", "loans_model", "loans_simple", "loans_actual", 1);
+  const bars = (name, key, color) => ({ type: "bar", name, x: ["AS1, sharp recession", "AS2, long recession"], y: [a[key], b[key]], marker: { color, cornerradius: 4 }, width: 0.22,
+    text: [a[key], b[key]].map((v) => `${fixed(v)}%`), textposition: "outside", cliponaxis: false, textfont: { color: css("--ink") }, hovertemplate: `${name}: %{y:.1f}%<extra></extra>` });
+  Plotly.react("c-bnm", [bars("Bank Negara, end of 2028", "bnm", css("--past")), bars("Simulator, after three years", "end", css("--shock")), bars("Simulator, peak", "peak", css("--peak"))],
+    layout({ hovermode: "closest", barmode: "group", margin: { l: 38, r: 14, t: 44, b: 28 }, showlegend: true, legend: { orientation: "h", x: 0, y: 1.06, yanchor: "bottom" },
+      xaxis: { tickfont: { color: css("--ink"), size: 13 } }, yaxis: { rangemode: "tozero", ticksuffix: "%" } }), CONFIG);
 }
 
 function renderMethod() {
