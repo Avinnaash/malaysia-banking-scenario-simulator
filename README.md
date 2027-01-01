@@ -16,7 +16,7 @@ This is a what-if tool, not a forecast. The [Accuracy page](https://avinnaash.gi
 | Estimate and backtest models | `scripts/build_models.py` | PyMC, statsmodels, pandera |
 | Scenario engine | `scripts/engine.py`, `site/engine.js` | Python and JavaScript versions, tested to match |
 | Website | `site/` | HTML, JavaScript, Plotly.js |
-| Glossary of terms | `site/glossary.pdf`, built by `scripts/build_glossary.py` | ReportLab |
+| Glossary | `site/glossary.pdf`, built by `scripts/build_glossary.py` | ReportLab, pypdf |
 | Offline version, not published | `offline/`, built by `scripts/build_offline.py` | One self-contained HTML file |
 | Weekly update and hosting | `.github/workflows/` | GitHub Actions, GitHub Pages |
 
